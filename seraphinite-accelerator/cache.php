@@ -420,7 +420,15 @@ function _Process( $sites )
 
 	$seraph_accel_g_dscFile = $ctxsPath . '/' . $ctxPathId . '/o';
 	if( $path )
-		$seraph_accel_g_dscFile .= '/' . $path;
+	{
+		if( strlen( $path ) > 210 )
+		{
+			foreach( explode( '/', $path ) as $pathDir )
+				$seraph_accel_g_dscFile .= '/' . ( strlen( $pathDir ) > 210 ? ( substr( $pathDir, 0, 210 ) . '-' . md5( substr( $pathDir, 210 ) ) ) : $pathDir );
+		}
+		else
+			$seraph_accel_g_dscFile .= '/' . $path;
+	}
 	$seraph_accel_g_dscFile .= '/' . $objectId . '.' . $objectType . '.dat';
 
 	if( $seraph_accel_g_prepPrms && !ProcessCtlData_Update( ($seraph_accel_g_prepPrms[ 'pc' ]??null), array( 'dscFile' => $seraph_accel_g_dscFile ) ) )

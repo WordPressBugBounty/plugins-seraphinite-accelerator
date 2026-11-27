@@ -1512,11 +1512,14 @@ class Gen
 		return( $a );
 	}
 
-	static function GetCurRequestTime( $serverArgs = null )
+	static function GetCurRequestTime( $serverArgs = null, $micro = false )
 	{
 		if( $serverArgs === null )
 			$serverArgs = $_SERVER;
-		return( isset( $serverArgs[ 'REQUEST_TIME' ] ) ? ( int )$serverArgs[ 'REQUEST_TIME' ] : null );
+
+		if( $micro && isset( $serverArgs[ 'REQUEST_TIME_FLOAT' ] ) )
+			return( ( float )$serverArgs[ 'REQUEST_TIME_FLOAT' ] );
+		return( isset( $serverArgs[ 'REQUEST_TIME' ] ) ? ( $micro ? ( float )$serverArgs[ 'REQUEST_TIME' ] : ( int )$serverArgs[ 'REQUEST_TIME' ] ) : null );
 	}
 
 	static function StripTagsContent( $text, $tags = '', $invert = false )
@@ -4069,7 +4072,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.4';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.5';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 

@@ -5,7 +5,7 @@ Tags: optimize,pagespeed,performance,speed up,cache
 Requires PHP: 7.2
 Requires at least: 4.5
 Tested up to: 7.1
-Stable tag: 2.31.4
+Stable tag: 2.31.5
 License: GPLv2 or later (if another license is not provided)
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Privacy policy: https://www.s-sols.com/privacy-policy
@@ -71,7 +71,7 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 *	**No promotions**
 	No promotions of other related plugins.
 *	**Support**
-	Personal prioritized [support](https://www.s-sols.com/support) (3 hour per site). Additional support is for 30 EUR per hour. All issues due to product are always fixed for free.
+	Personal prioritized [support](https://www.s-sols.com/support) (3 hour per site, discounts are also applied at this time downwards). Additional support is for 30 EUR per hour. All issues due to product are always fixed for free.
 
 [More details](https://www.s-sols.com/products/wordpress/accelerator).
 
@@ -163,6 +163,17 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 17. Settings - Advanced.
 
 == Changelog ==
+
+= 2.31.5 =
+
+Improvements:
+
+* Checking maximum run time more precisely If async task manager run time is set less that 2 seconds.
+* Using fallback server in remote processing.
+
+Fixes:
+
+* Clearing common cache when user cache is enabled and guest user session is detected.
 
 = 2.31.4 =
 

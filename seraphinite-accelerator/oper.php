@@ -836,12 +836,25 @@ function CacheOpUser( $userId, $op )
 
 	$ctx = array( 'op' => $op, 'lock' => new DscLockUpdater() );
 
-	_CacheDirWalk( $curSiteId, null, null, $ctx, array( 'userId' => $userId ),
-		function( &$ctx, $isUserCtx, $objFile )
-		{
-			_CacheObjFileOp( $ctx[ 'lock' ], $objFile, $ctx[ 'op' ] );
-		}
-	);
+	if( $userId )
+	{
+		_CacheDirWalk( $curSiteId, null, null, $ctx, array( 'userId' => $userId ),
+			function( &$ctx, $isUserCtx, $objFile )
+			{
+				_CacheObjFileOp( $ctx[ 'lock' ], $objFile, $ctx[ 'op' ] );
+			}
+		);
+	}
+	else
+	{
+		_CacheDirWalk( $curSiteId, null, null, $ctx, array( 'userId' => 0 ),
+			function( &$ctx, $isUserCtx, $objFile )
+			{
+				if( $isUserCtx )
+					_CacheObjFileOp( $ctx[ 'lock' ], $objFile, $ctx[ 'op' ] );
+			}
+		);
+	}
 
 }
 
@@ -1162,7 +1175,7 @@ function CacheOpGetViewsHeaders( $settCache, $viewId = null )
 
 	foreach( $viewId === null ? array( 'cmn' ) : $viewId as $viewIdI )
 		if( CacheOpViewsHeadersGetViewId( $viewIdI ) == 'cmn' )
-			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.4' );
+			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.5' );
 
 	if( ($settCache[ 'views' ]??null) )
 	{

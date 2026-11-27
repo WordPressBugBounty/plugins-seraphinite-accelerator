@@ -288,3 +288,15 @@ function _JsClk_XpathExtFunc_ifExistsThenCssSel( $v, $cssSel )
 	return( new JsClk_ifExistsThenCssSel( $cssSel ) );
 }
 
+function ContentProcess_Remote_GetProcMgrUrlProps( $procUrl, &$aProcUrlProps = array() )
+{
+	$aProcUrlProps = array();
+	if( preg_match( '@^([\\w,=]*):https?://@i', $procUrl, $aProcUrlProps ) )
+	{
+		$procUrl = substr( $procUrl, strlen( $aProcUrlProps[ 1 ] ) + 1 );
+		$aProcUrlProps = Gen::ParseProps( $aProcUrlProps[ 1 ], ',' );
+	}
+
+	return( $procUrl );
+}
+

@@ -29,6 +29,7 @@ function GetContentProcessCtxEx( $serverArgs, $sett, $siteId, $siteUrl, $siteRoo
 		'subCurIdx' => 0,
 		'debugM' => ($sett[ 'debug' ]??null),
 		'debug' => ($sett[ 'debugInfo' ]??null),
+		'log' => ($sett[ 'log' ]??null),
 		'jsMinSuffix' => $scriptDebug ? '' : '.min',
 		'userAgent' => strtolower( isset( $_SERVER[ 'SERAPH_ACCEL_ORIG_USER_AGENT' ] ) ? $_SERVER[ 'SERAPH_ACCEL_ORIG_USER_AGENT' ] : ($serverArgs[ 'HTTP_USER_AGENT' ]??null) ),
 		'mode' => ( 1 | 2 | 4 ),

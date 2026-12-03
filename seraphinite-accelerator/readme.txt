@@ -5,7 +5,7 @@ Tags: optimize,pagespeed,performance,speed up,cache
 Requires PHP: 7.2
 Requires at least: 4.5
 Tested up to: 7.1
-Stable tag: 2.31.5
+Stable tag: 2.31.6
 License: GPLv2 or later (if another license is not provided)
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Privacy policy: https://www.s-sols.com/privacy-policy
@@ -71,7 +71,7 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 *	**No promotions**
 	No promotions of other related plugins.
 *	**Support**
-	Personal prioritized [support](https://www.s-sols.com/support) (3 hour per site, discounts are also applied at this time downwards). Additional support is for 30 EUR per hour. All issues due to product are always fixed for free.
+	Personal prioritized [support](https://www.s-sols.com/support) (included hours per period per site is calculated by dividing the payed amount by 30 EUR, e.g. 60 EUR per year per one site includes 60/30%3D2 hours per year per one site). Additional support is for 30 EUR per hour. All issues due to product are always fixed for free.
 
 [More details](https://www.s-sols.com/products/wordpress/accelerator).
 
@@ -163,6 +163,12 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 17. Settings - Advanced.
 
 == Changelog ==
+
+= 2.31.6 =
+
+Improvements:
+
+* Remote optimization: prefetching.
 
 = 2.31.5 =
 

@@ -12,7 +12,7 @@ require_once( __DIR__ . '/Cmn/Db.php' );
 require_once( __DIR__ . '/Cmn/Img.php' );
 require_once( __DIR__ . '/Cmn/Plugin.php' );
 
-const PLUGIN_SETT_VER								= 204;
+const PLUGIN_SETT_VER								= 205;
 const PLUGIN_DATA_VER								= 1;
 const PLUGIN_EULA_VER								= 1;
 const QUEUE_DB_VER									= 4;
@@ -1280,6 +1280,18 @@ function OnOptRead_Sett( $sett, $verFrom )
 	    Gen::SetArrField( $sett, array( 'contPr', 'cp', 'cfEmailDecode' ), false );
 	}
 
+	if( $verFrom && $verFrom < 205 )
+	{
+		{
+			$aCacheExt = Gen::GetArrField( $sett, array( 'contPr', 'img', 'cacheExt' ), array() );
+			foreach( $aCacheExt as &$eCacheExt )
+				if( Gen::StrPosArr( $eCacheExt, array( 'cdninstagram', 'googleusercontent', ) ) !== false && Gen::StrStartsWith( $eCacheExt, 'crit:' ) )
+					$eCacheExt = 'imp:' . substr( $eCacheExt, 5 );
+			unset( $eCacheExt );
+			Gen::SetArrField( $sett, array( 'contPr', 'img', 'cacheExt' ), $aCacheExt );
+		}
+	}
+
 	return( $sett );
 }
 
@@ -1511,6 +1523,9 @@ function OnOptGetDef_Sett()
 			'procPauseInt' => 0.5,
 
 			'procEngn' => 1,
+			'procEngnRmt' => array(
+				'preFetchObjSzMax' => 512 * 1024,
+			),
 
 			'autoProc' => true,
 
@@ -2067,8 +2082,8 @@ function OnOptGetDef_Sett()
 				),
 
 				'cacheExt' => array(
-					'crit:@\\.cdninstagram\\.com/@',
-					'crit:@\\.googleusercontent\\.com/@',
+					'imp:@\\.cdninstagram\\.com/@',
+					'imp:@\\.googleusercontent\\.com/@',
 					'@\\.ytimg\\.com/@',
 					'@\\.vimeocdn\\.com/@',
 				),
@@ -3100,16 +3115,20 @@ function CacheCw( $cbWrite, $settCache, $siteRootDataPath, $dataPath, $composite
 
 function Images_ProcessSrc_ConvertAll_GetAssociatedFiles( $file, $a = array() )
 {
-	if( !in_array( Gen::GetFileExt( $file ), array( 'jpe','jpg','jpeg','png','gif','bmp', 'webp','avif' ) ) )
-		return( array() );
-
+	$fileExt = Gen::GetFileExt( $file );
+	$aTypeFrom = array( 'jpe','jpg','jpeg','png','gif','bmp' );
 	foreach( array( 'webp','avif' ) as $type )
 	{
-		$fileCnv = $file . '.' . $type;
-		$a[] = $fileCnv;
+		if( in_array( $fileExt, $aTypeFrom ) )
+		{
+			$fileCnv = $file . '.' . $type;
+			$a[] = $fileCnv;
 
-		$fileCnvStat = $fileCnv . '.json';
-		$a[] = $fileCnvStat;
+			$fileCnvStat = $fileCnv . '.json';
+			$a[] = $fileCnvStat;
+		}
+
+		$aTypeFrom[] = $type;
 	}
 
 	return( $a );
@@ -4368,7 +4387,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.5 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.6 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -5978,7 +5997,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.5';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.6';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6503,7 +6522,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.5');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.6');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 

@@ -12,7 +12,7 @@ require_once( __DIR__ . '/Cmn/Db.php' );
 require_once( __DIR__ . '/Cmn/Img.php' );
 require_once( __DIR__ . '/Cmn/Plugin.php' );
 
-const PLUGIN_SETT_VER								= 205;
+const PLUGIN_SETT_VER								= 206;
 const PLUGIN_DATA_VER								= 1;
 const PLUGIN_EULA_VER								= 1;
 const QUEUE_DB_VER									= 4;
@@ -1292,6 +1292,12 @@ function OnOptRead_Sett( $sett, $verFrom )
 		}
 	}
 
+	if( $verFrom && $verFrom < 206 )
+	{
+		if( !Gen::GetArrField( $sett, array( 'cache', 'updByTimeout' ) ) )
+			Gen::SetArrField( $sett, array( 'cache', 'timeout' ), 0 );
+	}
+
 	return( $sett );
 }
 
@@ -1447,10 +1453,10 @@ function OnOptGetDef_Sett()
 			'updPostOp' => 0,
 			'updPostDeps' => array(
 				'@home',
-				'@post@{ID}:@pageNums',
-				'@post@{ID}:@commentPageNums',
-				'@postsBase@{post_type}:<|@pageNums|@commentPageNums>',
-				'@termsOfClass@categories@{post_type}@{ID}:<|@pageNums|@commentPageNums>',
+				'@post@{ID}:@PROC@NO:@pageNums',
+				'@post@{ID}:@PROC@NO:@commentPageNums',
+				'@postsBase@{post_type}:<|@PROC@NO:@pageNums|@PROC@NO:@commentPageNums>',
+				'@PROC@NO:@termsOfClass@categories@{post_type}@{ID}:<|@pageNums|@commentPageNums>',
 			),
 			'updPostMeta' => false,
 			'updPostMetaExcl' => array(
@@ -1512,6 +1518,7 @@ function OnOptGetDef_Sett()
 				),
 			),
 
+			'updByInit' => true,
 			'updByTimeout' => true,
 
 			'maxProc' => 1,
@@ -3799,6 +3806,45 @@ function GetContCacheEarlySkipData( &$pathOrig = null , &$path = null , &$pathIs
 	return( $seraph_accel_g_cacheSkipData );
 }
 
+function CacheOpUrl_GetFullUrl( $url )
+{
+	if( ($url[ 0 ]??null) === '/' && ($url[ 1 ]??null) === '/' )
+	{
+	}
+	else if( strpos( $url, '://' ) === false )
+	{
+		if( $url && $url[ 0 ] != '/' )
+			$url = '/' . $url;
+		$url = rtrim( Wp::GetSiteRootUrl(), '/' ) . $url;
+	}
+
+	return( $url );
+}
+
+function CacheOpUrl_ParseUrl( $url, &$siteAddr = null, &$siteSubId = null, &$path = null, &$query = null )
+{
+	global $seraph_accel_sites;
+
+	$url = CacheOpUrl_GetFullUrl( $url );
+
+	$urlComps = Net::UrlParse( $url, Net::URLPARSE_F_PATH_FIXFIRSTSLASH | Net::URLPARSE_F_PRESERVEEMPTIES );
+	if( !($urlComps[ 'scheme' ]??null) )
+		Net::GetUrlWithoutProtoEx( Wp::GetSiteRootUrl(), $urlComps[ 'scheme' ] );
+
+	$host = Net::GetSiteAddrFromUrl( Net::UrlDeParse( $urlComps, 0, array(), array( PHP_URL_SCHEME, PHP_URL_HOST, PHP_URL_PORT ) ) );
+	$path = CachePathNormalize( $urlComps[ 'path' ], $pathIsDir, false );
+	$query = ($urlComps[ 'query' ]??null);
+	$siteId = GetCacheSiteIdAdjustPath( $seraph_accel_sites, $host, $siteSubId, $path, false );
+	$siteAddr = $urlComps[ 'scheme' ] . '://' . $host;
+
+	if( $pathIsDir )
+		$path .= '/';
+	if( $path && $path[ 0 ] != '/' )
+		$path = '/' . $path;
+
+	return( $siteId );
+}
+
 function _NormalizeExclPath( &$path )
 {
 	if( strlen( $path ) > 1 && $path[ 0 ] === '/' )
@@ -4306,8 +4352,24 @@ function ContProcGetSkipStatus( $content )
 	if( $http_response_code !== 200 )
 	{
 		$skipStatus = 'httpCode:' . $http_response_code;
-		if( in_array( $http_response_code, array( 301, 302, 307, 308 ) ) && $seraph_accel_g_sRedirLocation )
-			$skipStatus .= ':' . rawurlencode( $seraph_accel_g_sRedirLocation );
+		if( in_array( $http_response_code, array( 301, 302, 307, 308 ) ) )
+		{
+			if( !$seraph_accel_g_sRedirLocation )
+			{
+				foreach( headers_list() as $hdr )
+				{
+					if( preg_match( '@^\\s*Location\\s*:\\s*(\\S+)\\s*$@i', $hdr, $m ) )
+					{
+						$seraph_accel_g_sRedirLocation = $m[ 1 ];
+						break;
+					}
+				}
+			}
+
+			if( $seraph_accel_g_sRedirLocation )
+				$skipStatus .= ':' . rawurlencode( $seraph_accel_g_sRedirLocation );
+		}
+
 		return( $seraph_accel_g_contProcGetSkipStatus = $skipStatus );
 	}
 
@@ -4387,7 +4449,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.6 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.7 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -4530,7 +4592,8 @@ function OnAsyncTask_QueueProcessItems( $args )
 							$hrItemForce = Gen::E_INVALID_STATE;
 					}
 					else if( ( int )($item[ 'tp' ]??0) == 0 && $asyncMode != 'ec' && ($settGlobal[ 'asyncSmpOpt' ]??null) )
-						_CacheProcessItem_RunSmpOpt( $asyncMode, ($data[ 'u' ]??null) );
+						$hrItemForce = Gen::E_INVALID_STATE;
+
 				}
 			}
 			else
@@ -5219,10 +5282,11 @@ class ProcessQueueItemCtx
 			else if( strpos( $this -> urlRedir, '://' ) === false )
 				$this -> urlRedir = Net::GetSiteAddrFromUrl( $this -> url, true ) . $this -> urlRedir;
 
-			if( ( int )($this -> item[ 'p' ]??null) !== 10 )
-				if( ( $redirIdx = ($this -> data[ 'rdr' ]??0) ) < 5 )
-					if( CachePostPreparePageEx( ($this -> data[ 'm' ]??null), $this -> urlRedir, $this -> siteId, ( int )($this -> item[ 'p' ]??null), ($this -> data[ 'p' ]??null), $this -> hdrs, $this -> data[ 'to' ], $redirIdx + 1, ($this -> data[ 'l' ]??null) ) )
-						$this -> immediatelyPushQueue = true;
+			if( CacheOpUrl_ParseUrl( $this -> urlRedir ) === $this -> siteId )
+				if( ( int )($this -> item[ 'p' ]??null) !== 10 )
+					if( ( $redirIdx = ($this -> data[ 'rdr' ]??0) ) < 5 )
+						if( CachePostPreparePageEx( ($this -> data[ 'm' ]??null), $this -> urlRedir, $this -> siteId, ( int )($this -> item[ 'p' ]??null), ($this -> data[ 'p' ]??null), $this -> hdrs, $this -> data[ 'to' ], $redirIdx + 1, ($this -> data[ 'l' ]??null) ) )
+							$this -> immediatelyPushQueue = true;
 		}
 
 		return( true );
@@ -5997,7 +6061,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.6';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.7';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6522,7 +6586,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.6');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.7');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 

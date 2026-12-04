@@ -140,7 +140,7 @@ function _Process( $sites )
 	$settCache = Gen::GetArrField( $sett, array( 'cache' ), array() );
 
 	$timeoutCln = Gen::GetArrField( $settCache, array( 'timeoutCln' ), 0 ) * 60;
-	$timeout = ($settCache[ 'updByTimeout' ]??true) ? ( Gen::GetArrField( $settCache, array( 'timeout' ), 0 ) * 60 ) : 0;
+	$timeout = Gen::GetArrField( $settCache, array( 'timeout' ), 0 ) * 60;
 
 	InitTimeoutClnForWpNonce( $settCache );
 
@@ -477,6 +477,12 @@ function _Process( $sites )
 
 		if( $dscFileTm === false )
 		{
+			if( $seraph_accel_g_prepPrms === null && !($settCache[ 'updByInit' ]??null) )
+			{
+				$seraph_accel_g_cacheSkipData = array( 'skipped', array( 'reason' => 'initial' ) );
+				return( Gen::S_FALSE );
+			}
+
 			$ccs = _CacheContentStart( $tmCur, $procTmLim );
 			$lock -> Release();
 

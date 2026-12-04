@@ -490,6 +490,7 @@ function CacheOp( $op, $priority = 0, $viewId = null, $geoId = null, $langId = n
 	$ctx -> procWorkInt = ($settCacheGlobal[ 'procWorkInt' ]??null);
 	$ctx -> procPauseInt = ($settCacheGlobal[ 'procPauseInt' ]??null);
 	$ctx -> cbIsAborted = $cbIsAborted;
+	$ctx -> priority = $priority;
 	$ctx -> _isAborted =
 		function( $ctx )
 		{
@@ -863,6 +864,19 @@ function CacheOp_IsPostVisible( $post )
 	return( in_array( $post -> post_status, array( 'publish' ) ) );
 }
 
+function CacheOpChangePriority( $priority, $priorityChange = 0 )
+{
+	if( $priorityChange != 0 )
+	{
+		if( $priority == 5 )
+			$priority = $priorityChange < 0 ? 30 : 5;
+		else if( $priority == 4 )
+			$priority = $priorityChange < 0 ? 20 : 4;
+	}
+
+	return( $priority );
+}
+
 function CacheOpPost( $postId, $reason, $priority = 0, $proc = null, $cbIsAborted = false, $immediatelyPushQueue = true )
 {
     $post = get_post( $postId );
@@ -881,22 +895,14 @@ function CacheOpPost( $postId, $reason, $priority = 0, $proc = null, $cbIsAborte
 	$ctx -> cbIsAborted = $cbIsAborted;
 	$ctx -> urls = array( $priority => array( get_permalink( $post ) ) );
 	$ctx -> priority = $priority;
+	$ctx -> proc = $proc;
 	$ctx -> cb =
-		function( $ctx, $url, $priorityChange = 0 )
+		function( $ctx, $url, $procChange = null, $priorityChange = 0 )
 		{
 			if( !is_bool( $ctx -> cbIsAborted ) && call_user_func( $ctx -> cbIsAborted ) )
 				return( false );
 
-			$priority = $ctx -> priority;
-			if( $priorityChange != 0 )
-			{
-				if( $priority == 5 )
-					$priority = $priorityChange < 0 ? 30 : 5;
-				else if( $priority == 4 )
-					$priority = $priorityChange < 0 ? 20 : 4;
-			}
-
-			$ctx -> urls[ $priority ][] = $url;
+			$ctx -> urls[ CacheOpChangePriority( $ctx -> priority, $priorityChange ) ][] = $url;
 		};
 
 	if( Gen::GetArrField( Plugin::SettGet(), array( 'log' ), false ) && Gen::GetArrField( Plugin::SettGet(), array( 'logScope', 'upd' ), false ) )
@@ -952,45 +958,6 @@ function CacheOpCancel( $op )
 function CacheGetCurOp( $op )
 {
 	return( PluginFileValues::Get( ( $op === 1 ) ? 'cln' : 'o' ) );
-}
-
-function CacheOpUrl_GetFullUrl( $url )
-{
-	if( ($url[ 0 ]??null) === '/' && ($url[ 1 ]??null) === '/' )
-	{
-	}
-	else if( strpos( $url, '://' ) === false )
-	{
-		if( $url && $url[ 0 ] != '/' )
-			$url = '/' . $url;
-		$url = rtrim( Wp::GetSiteRootUrl(), '/' ) . $url;
-	}
-
-	return( $url );
-}
-
-function CacheOpUrl_ParseUrl( $url, &$siteAddr, &$siteSubId, &$path, &$query )
-{
-	global $seraph_accel_sites;
-
-	$url = CacheOpUrl_GetFullUrl( $url );
-
-	$urlComps = Net::UrlParse( $url, Net::URLPARSE_F_PATH_FIXFIRSTSLASH | Net::URLPARSE_F_PRESERVEEMPTIES );
-	if( !($urlComps[ 'scheme' ]??null) )
-		Net::GetUrlWithoutProtoEx( Wp::GetSiteRootUrl(), $urlComps[ 'scheme' ] );
-
-	$host = Net::GetSiteAddrFromUrl( Net::UrlDeParse( $urlComps, 0, array(), array( PHP_URL_SCHEME, PHP_URL_HOST, PHP_URL_PORT ) ) );
-	$path = CachePathNormalize( $urlComps[ 'path' ], $pathIsDir, false );
-	$query = ($urlComps[ 'query' ]??null);
-	$siteId = GetCacheSiteIdAdjustPath( $seraph_accel_sites, $host, $siteSubId, $path, false );
-	$siteAddr = $urlComps[ 'scheme' ] . '://' . $host;
-
-	if( $pathIsDir )
-		$path .= '/';
-	if( $path && $path[ 0 ] != '/' )
-		$path = '/' . $path;
-
-	return( $siteId );
 }
 
 function CacheOpUrl_DeParseUrl( $siteAddr, $path, $query = null )
@@ -1064,13 +1031,16 @@ function CacheOpUrls( $isExpr, $urls, $op, $priority = 0, $cbIsAborted = true, $
 	$ctx -> viewsHeaders = CacheOpGetViewsHeaders( $ctx -> settCache, $ctx -> viewId );
 
 	$ctx -> cbUrlOp =
-		function( $ctx, $url, $priorityChange = 0 )
+		function( $ctx, $url, $procChange = null, $priorityChange = 0 )
 		{
 			if( CacheOpUrl_ParseUrl( $url, $ctx -> curSiteAddr, $siteSubId, $path, $ctx -> curQuery ) !== $ctx -> curSiteId )
 			{
 
 				return;
 			}
+
+			$ctx -> procCur = $procChange !== null ? $procChange : $ctx -> procDef;
+			$ctx -> priorityCur = CacheOpChangePriority( $ctx -> priority, $priorityChange );
 
 			$ctx -> curPathIsDir = false;
 
@@ -1175,7 +1145,7 @@ function CacheOpGetViewsHeaders( $settCache, $viewId = null )
 
 	foreach( $viewId === null ? array( 'cmn' ) : $viewId as $viewIdI )
 		if( CacheOpViewsHeadersGetViewId( $viewIdI ) == 'cmn' )
-			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.6' );
+			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.7' );
 
 	if( ($settCache[ 'views' ]??null) )
 	{

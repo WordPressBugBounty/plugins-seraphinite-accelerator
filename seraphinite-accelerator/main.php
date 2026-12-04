@@ -42,7 +42,7 @@ function RunOpt( $op = 0, $push = true )
 
 function _AddMenus( $accepted = false )
 {
-	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent', Plugin::FileUri( 'icon.png?v=2.31.7', __FILE__ ) );
+	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent', Plugin::FileUri( 'icon.png?v=2.31.8', __FILE__ ) );
 	add_submenu_page( 'seraph_accel_manage', esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), 'manage_options', 'seraph_accel_manage',	$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent' );
 	add_submenu_page( 'seraph_accel_manage', Wp::GetLocString( 'Settings' ), Wp::GetLocString( 'Settings' ), 'manage_options', 'seraph_accel_settings',										$accepted ? 'seraph_accel\\_SettingsPage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent' );
 }
@@ -1314,7 +1314,7 @@ function _OnUpdateGeoDb_Mm_Finish()
 function _ManagePage()
 {
 	Plugin::CmnScripts( array( 'Cmn', 'Gen', 'Ui', 'Net', 'AdminUi' ) );
-	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.31.7' );
+	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.31.8' );
 	Plugin::Loc_ScriptLoad( Plugin::ScriptId( 'Admin' ) );
 	wp_enqueue_script( Plugin::ScriptId( 'Admin' ) );
 
@@ -1448,6 +1448,9 @@ function _ManagePage()
 						if( is_post_type_viewable( $postType ) && Gen::GetArrField( $postType, array( 'show_in_nav_menus' ) ) )
 							$aScope[ 'uri:@posts@' . $postType -> name ] = Gen::GetArrField( $postType, array( 'labels', 'all_items' ), '' );
 
+					$aScope[ 'uri:@termsOfClass@categories' ] = esc_html_x( 'Item_AllCats', 'admin.Manage_Operate_Clear', 'seraphinite-accelerator' );
+					$aScope[ 'uri:@termsOfClass@tags' ] = esc_html_x( 'Item_AllTags', 'admin.Manage_Operate_Clear', 'seraphinite-accelerator' );
+
 					echo( Ui::Tag( 'div', Ui::ComboBox(
 						null, $aScope,
 						'all', false, array( 'class' => 'type', 'style' => array( 'width' => 'auto' ), 'onchange' => 'seraph_accel.Ui.ComboShowDependedItems( this, jQuery( this.parentNode ).closest( ".postbox" ).first().get( 0 ) )' ) ) ) );
@@ -1560,7 +1563,7 @@ function GetHostingBannerContent()
 {
 	$rmtCfg = PluginRmtCfg::Get();
 
-	$urlLogoImg = add_query_arg( array( 'v' => '2.31.7' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
+	$urlLogoImg = add_query_arg( array( 'v' => '2.31.8' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
 	$urlMoreInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlHostingInfo' );
 
 	$res = '';
@@ -1818,7 +1821,7 @@ function OnAsyncTask_CacheNextScheduledOp( $args )
 
 			if( $urls === true )
 			{
-				if( CacheOp( $op, $prior, null, null, null, $cbIsAborted ) === false )
+				if( CacheOp( $op, $prior, null, null, null, null, $cbIsAborted ) === false )
 					break;
 			}
 			else if( CacheOpUrls( true, $urls, $op, $prior, $cbIsAborted ) === false )
@@ -2550,6 +2553,7 @@ function OnAsyncTask_CacheOp( $args )
 
 	$op = Gen::GetArrField( $args, array( 'op' ), 0 );
 	$type = Wp::SanitizeId( Gen::GetArrField( $args, array( 'type' ), '' ) );
+	$proc = Gen::GetArrField( $args, array( 'proc' ) );
 
 	$res = false;
 	switch( $type )
@@ -2559,11 +2563,11 @@ function OnAsyncTask_CacheOp( $args )
 		if( !$urls )
 			$urls = array( Wp::GetSiteRootUrl() );
 
-		$res = CacheOpUrls( true, $urls, $op, 0, true, null, Gen::GetArrField( $args, array( 'v' ) ), Gen::GetArrField( $args, array( 'g' ) ), Gen::GetArrField( $args, array( 'l' ) ), Gen::GetArrField( $args, array( 'u' ), 0 ) );
+		$res = CacheOpUrls( true, $urls, $op, 0, true, $proc, Gen::GetArrField( $args, array( 'v' ) ), Gen::GetArrField( $args, array( 'g' ) ), Gen::GetArrField( $args, array( 'l' ) ), Gen::GetArrField( $args, array( 'u' ), 0 ) );
 		break;
 
 	default:
-		if( ( $res = CacheOp( $op, 100, Gen::GetArrField( $args, array( 'v' ) ), Gen::GetArrField( $args, array( 'g' ) ), Gen::GetArrField( $args, array( 'l' ) ) ) ) && $op != 1 )
+		if( ( $res = CacheOp( $op, 100, $proc, Gen::GetArrField( $args, array( 'v' ) ), Gen::GetArrField( $args, array( 'g' ) ), Gen::GetArrField( $args, array( 'l' ) ) ) ) && $op != 1 )
 			Plugin::StateUpdateFlds( array( 'settChangedUpdateCache' => null ) );
 		break;
 	}
@@ -2936,7 +2940,7 @@ class API
 	const CACHE_OP_DEL = 2;
 	const CACHE_OP_SRVDEL = 10;
 
-	static function OperateCache( $op = API::CACHE_OP_DEL, $obj = null, $viewId = null, $userId = null, $geoId = null, $langId = null )
+	static function OperateCache( $op = API::CACHE_OP_DEL, $obj = null, $viewId = null, $userId = null, $geoId = null, $langId = null, $proc = null )
 	{
 		$args = array( 'uri' => ( array )$obj, 'op' => $op, 'type' => $obj ? 'uri' : '' );
 		if( $viewId )
@@ -2947,6 +2951,8 @@ class API
 		    $args[ 'l' ] = $langId;
 		if( $userId )
 			$args[ 'u' ] = $userId;
+		if( $proc )
+			$args[ 'proc' ] = $proc;
 
 		if( Gen::GetArrField( Plugin::SettGet(), array( 'log' ), false ) && Gen::GetArrField( Plugin::SettGet(), array( 'logScope', 'upd' ), false ) )
 		{

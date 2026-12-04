@@ -460,7 +460,7 @@ function _CacheOp_GetViewsForDirWalk( $viewId )
 	return( $viewId !== null ? array_map( function( $v ) { return( $v . '*' ); }, $viewId ) : null );
 }
 
-function CacheOp( $op, $priority = 0, $viewId = null, $geoId = null, $langId = null, $cbIsAborted = true )
+function CacheOp( $op, $priority = 0, $proc = null, $viewId = null, $geoId = null, $langId = null, $cbIsAborted = true )
 {
 	$ctx = new AnyObj();
 	$ctx -> op = $op;
@@ -877,6 +877,11 @@ function CacheOpChangePriority( $priority, $priorityChange = 0 )
 	return( $priority );
 }
 
+function _CacheOpPost_GetProcKey( $proc )
+{
+	return( $proc ? 'proc' : 'noproc' );
+}
+
 function CacheOpPost( $postId, $reason, $priority = 0, $proc = null, $cbIsAborted = false, $immediatelyPushQueue = true )
 {
     $post = get_post( $postId );
@@ -891,19 +896,23 @@ function CacheOpPost( $postId, $reason, $priority = 0, $proc = null, $cbIsAborte
 
 	Wp::SetCurLang( $langPost );
 
+	$urlPost = get_permalink( $post );
+
 	$ctx = new AnyObj();
 	$ctx -> cbIsAborted = $cbIsAborted;
-	$ctx -> urls = array( $priority => array( get_permalink( $post ) ) );
 	$ctx -> priority = $priority;
-	$ctx -> proc = $proc;
+	$ctx -> procDef = $proc !== null ? $proc : Gen::GetArrField( $sett, array( 'cache', 'autoProc' ), false );
+	$ctx -> urls = array( true => array() );
 	$ctx -> cb =
 		function( $ctx, $url, $procChange = null, $priorityChange = 0 )
 		{
 			if( !is_bool( $ctx -> cbIsAborted ) && call_user_func( $ctx -> cbIsAborted ) )
 				return( false );
 
-			$ctx -> urls[ CacheOpChangePriority( $ctx -> priority, $priorityChange ) ][] = $url;
+			$ctx -> urls[ $procChange !== null ? $procChange : $ctx -> procDef ][ CacheOpChangePriority( $ctx -> priority, $priorityChange ) ][] = $url;
 		};
+
+	$ctx -> urls[ $ctx -> procDef ][ $priority ][] = $urlPost;
 
 	if( Gen::GetArrField( Plugin::SettGet(), array( 'log' ), false ) && Gen::GetArrField( Plugin::SettGet(), array( 'logScope', 'upd' ), false ) )
 	{
@@ -924,7 +933,7 @@ function CacheOpPost( $postId, $reason, $priority = 0, $proc = null, $cbIsAborte
 			if( is_string( $reason ) )
 				$txt .= ': ' . $reason;
 		}
-		$txt .= '; scope: URL(s): ' . implode( ', ', array_merge( $ctx -> urls[ $priority ], Gen::GetArrField( $sett, array( 'cache', 'updPostDeps' ), array() ) ) );
+		$txt .= '; scope: URL(s): ' . implode( ', ', array_merge( array( $urlPost ), Gen::GetArrField( $sett, array( 'cache', 'updPostDeps' ), array() ) ) );
 
 		LogWrite( $txt, Ui::MsgInfo, 'Cache update' );
 	}
@@ -938,14 +947,15 @@ function CacheOpPost( $postId, $reason, $priority = 0, $proc = null, $cbIsAborte
 
 	if( $reason == 'delete' && $op !== 2 )
 	{
-		if( CacheOpUrls( false, $ctx -> urls[ $priority ][ 0 ], 2, $priority, $cbIsAborted, $proc ) === false )
+		if( CacheOpUrls( false, $urlPost, 2, $priority, $cbIsAborted, $ctx -> procDef ) === false )
 			return( false );
-		array_splice( $ctx -> urls[ $priority ], 0, 1 );
+		array_splice( $ctx -> urls[ $ctx -> procDef ][ $priority ], 0, 1 );
 	}
 
-	foreach( $ctx -> urls as $priority => $urls )
-		if( CacheOpUrls( false, $urls, $op, $priority, $cbIsAborted, $proc, null, null, null, null, $immediatelyPushQueue ) === false )
-			return( false );
+	foreach( $ctx -> urls as $procChanged => $aPriority )
+		foreach( $aPriority as $priority => $urls )
+			if( CacheOpUrls( false, $urls, $op, $priority, $cbIsAborted, $procChanged, null, null, null, null, $immediatelyPushQueue ) === false )
+				return( false );
 
 	return( null );
 }
@@ -1145,7 +1155,7 @@ function CacheOpGetViewsHeaders( $settCache, $viewId = null )
 
 	foreach( $viewId === null ? array( 'cmn' ) : $viewId as $viewIdI )
 		if( CacheOpViewsHeadersGetViewId( $viewIdI ) == 'cmn' )
-			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.7' );
+			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.8' );
 
 	if( ($settCache[ 'views' ]??null) )
 	{
@@ -1983,7 +1993,7 @@ function _GetAdvCacheFileContent( $sett, $bTiny = false, $init = true, $bAllMult
 {
 	$ctxMs = new AnyObj();
 	$ctxMs -> bTiny = $bTiny;
-	$ctxMs -> varExportTinyFmt = array( 'indent' => '', 'elemSpace' => '', 'assignSpaceBefore' => '', 'assignSpaceAfter' => '', 'escValNl' => true );
+	$ctxMs -> varExportTinyFmt = Gen::GetVarExportTinyFmt();
 	$ctxMs -> sitesIds = array();
 	$ctxMs -> content = '';
 	$ctxMs -> cb =

@@ -2120,6 +2120,11 @@ class Gen
 		return( $v1 > $v2 ? 1 : -1 );
 	}
 
+	static function GetVarExportTinyFmt()
+	{
+		return( array( 'indent' => '', 'elemSpace' => '', 'assignSpaceBefore' => '', 'assignSpaceAfter' => '', 'escValNl' => true ) );
+	}
+
 	static function VarExport( $v, $fmt = null, $level = 0 )
 	{
 		$fmt[ 'floatPrec' ] = Gen::GetArrField( $fmt, array( 'floatPrec' ), 15 );
@@ -4072,7 +4077,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.7';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.8';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 

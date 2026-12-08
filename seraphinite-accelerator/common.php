@@ -12,7 +12,7 @@ require_once( __DIR__ . '/Cmn/Db.php' );
 require_once( __DIR__ . '/Cmn/Img.php' );
 require_once( __DIR__ . '/Cmn/Plugin.php' );
 
-const PLUGIN_SETT_VER								= 206;
+const PLUGIN_SETT_VER								= 207;
 const PLUGIN_DATA_VER								= 1;
 const PLUGIN_EULA_VER								= 1;
 const QUEUE_DB_VER									= 4;
@@ -1298,6 +1298,32 @@ function OnOptRead_Sett( $sett, $verFrom )
 			Gen::SetArrField( $sett, array( 'cache', 'timeout' ), 0 );
 	}
 
+	if( $verFrom && $verFrom < 207 )
+	{
+	    Gen::SetArrField( $sett, array( 'contPr', 'cp', 'wooPrdGallBeThThmbs' ), false );
+
+		{
+			$fld = array( 'cache', 'updPostDeps' );
+			$a = Gen::GetArrField( $sett, $fld, array() );
+
+			foreach( $a as &$ae )
+				$ae = str_replace( '@P@LOW:', '@PROC@NO:', $ae );
+			unset( $ae );
+
+			_UpdTokensArr( $a, array(
+				'@post@{ID}:@pageNums' =>
+					'@post@{ID}:@PROC@NO:@pageNums',
+				'@post@{ID}:@commentPageNums' =>
+					'@post@{ID}:@PROC@NO:@commentPageNums',
+				'@postsBase@{post_type}:<|@pageNums|@commentPageNums>' =>
+					'@postsBase@{post_type}:<|@PROC@NO:@pageNums|@PROC@NO:@commentPageNums>',
+				'@termsOfClass@categories@{post_type}@{ID}:<|@pageNums|@commentPageNums>' =>
+					'@PROC@NO:@termsOfClass@categories,tags@{post_type}@{ID}:<|@pageNums|@commentPageNums>',
+			) );
+			Gen::SetArrField( $sett, $fld, $a );
+		}
+	}
+
 	return( $sett );
 }
 
@@ -2248,6 +2274,7 @@ function OnOptGetDef_Sett()
 				'wooPrdGallAstrThmbsHeight' => true,
 				'wooPrdGallFltsmThmbs' => true,
 				'wooPrdGallCrftThmbs' => true,
+				'wooPrdGallBeThThmbs' => true,
 				'wooNasaPrdGall' => true,
 				'wooPrdGallSld' => true,
 				'xstrThSwpr' => true,
@@ -4449,7 +4476,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.8 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -6061,7 +6088,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.8';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6586,7 +6613,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.8');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 

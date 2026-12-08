@@ -972,10 +972,36 @@ class Gen
 			if( !@is_writable( $dir ) )
 				return( Gen::E_ACCESS_DENIED );
 
-			if( !( strpos( 'waxc', $mode[ 0 ] ) !== false && @is_dir( $filename ) ) )
+			if( strpos( 'waxc', $mode[ 0 ] ) === false )
 				return( Gen::E_FAIL );
 
-			Gen::DelDir( $filename );
+			if( !@is_dir( $filename ) )
+			{
+
+				if( !function_exists( 'fileperms' ) )
+					return( Gen::E_FAIL );
+
+				$permissions = @fileperms( $filename );
+				if( $permissions === false )
+				    return( Gen::E_FAIL );
+
+				if( ( $permissions & 0200 ) === 0200 )
+				    return( Gen::E_FAIL );
+
+				if( !function_exists( 'chmod' ) )
+				    return( Gen::E_ACCESS_DENIED );
+
+				if( !@chmod( $filename, $permissions | 0200 ) )
+				    return( Gen::E_ACCESS_DENIED );
+
+				if( function_exists( 'clearstatcache' ) )
+				    @clearstatcache();
+			}
+			else
+			{
+
+				Gen::DelDir( $filename );
+			}
 		}
 
 		Gen::MakeDir( $dir, true );
@@ -4077,7 +4103,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.8';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.9';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 

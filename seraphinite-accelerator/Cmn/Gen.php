@@ -4103,7 +4103,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.9';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.10';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 
@@ -4127,7 +4127,7 @@ class Net
 		curl_setopt( $hCurl, CURLOPT_MAXREDIRS, 2 );
 		curl_setopt( $hCurl, CURLOPT_FOLLOWLOCATION, true );
 
-		if( $method === 'POST' && isset( $args[ 'body' ] ) )
+		if( $method !== 'GET' && isset( $args[ 'body' ] ) )
 		{
 			$requestRes[ 'data_sent' ] = $args[ 'body' ];
 			curl_setopt( $hCurl, CURLOPT_POSTFIELDS, $args[ 'body' ] );
@@ -5659,6 +5659,9 @@ class Wp
 		$obj -> connect_timeout = ($args[ 'connect_timeout' ]??null);
 		$obj -> proxy = ($args[ 'proxy' ]??null);
 
+		if( $method !== 'GET' && isset( $args[ 'body' ] ) )
+			$obj -> data_sent = $args[ 'body' ];
+
 		$obj -> _cbRequestBefore =
 			function( $obj, $url, $p1, $p2, $p3, &$options )
 			{
@@ -5729,6 +5732,8 @@ class Wp
 					$res[ 'method' ] = $obj -> method;
 				if( isset( $obj -> headers_sent ) )
 					$res[ 'headers_sent' ] = $obj -> headers_sent;
+				if( isset( $obj -> data_sent ) )
+					$res[ 'data_sent' ] = $obj -> data_sent;
 
 				return( $res );
 			};
@@ -7139,6 +7144,12 @@ class Wp
 			require_once( ABSPATH . 'wp-admin/includes/file.php' );
 
 		return( get_home_path() );
+	}
+
+	static function GetTermLink( $term, $taxonomy = '' )
+	{
+		$res = get_term_link( $term, $taxonomy );
+		return( is_string( $res ) ? $res : false );
 	}
 
 	static function _Cfg_Tokens_SetDefineVal( &$tokens, $name, $val )

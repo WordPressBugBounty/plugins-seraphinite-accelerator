@@ -45,7 +45,11 @@ function _CacheExt_GetResponseResString( $requestRes, $body = false )
 		return( $prefix . 'Error: ' . $requestRes -> get_error_message() );
 	}
 
-	return( 'HTTP ' . ( isset( $requestRes[ 'method' ] ) ? ( $requestRes[ 'method' ] . ' ' ) : '' ) . wp_remote_retrieve_response_code( $requestRes ) . ' ' . ( string )($requestRes[ 'url' ]??null) . ', sent headers: ' . @json_encode( ( array )($requestRes[ 'headers_sent' ]??null) ) . ( isset( $requestRes[ 'data_sent' ] ) ? ( ', sent data: ' . $requestRes[ 'data_sent' ] ) : '' ) . ', response headers: ' . @json_encode( ( array )Net::GetHeadersFromWpRemoteGet( $requestRes ) ) . ', response body: ' . substr( wp_remote_retrieve_body( $requestRes ), 0, 2000 ) );
+	$aHdrSent = ( array )($requestRes[ 'headers_sent' ]??null);
+	if( isset( $aHdrSent[ 'Authorization' ] ) )
+		$aHdrSent[ 'Authorization' ] = '***';
+
+	return( 'HTTP ' . ( isset( $requestRes[ 'method' ] ) ? ( $requestRes[ 'method' ] . ' ' ) : '' ) . wp_remote_retrieve_response_code( $requestRes ) . ' ' . ( string )($requestRes[ 'url' ]??null) . ', sent headers: ' . @json_encode( $aHdrSent ) . ( isset( $requestRes[ 'data_sent' ] ) ? ( ', sent data: ' . substr( $requestRes[ 'data_sent' ], 0, 1000 ) ) : '' ) . ', response headers: ' . @json_encode( ( array )Net::GetHeadersFromWpRemoteGet( $requestRes ) ) . ', response body: ' . substr( wp_remote_retrieve_body( $requestRes ), 0, 2000 ) );
 }
 
 function _CacheExt_Nginx_GetUrlKey( $url, $method = 'GET' )
@@ -1001,13 +1005,25 @@ function CacheExt_Clear( $url = null )
 	if( Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'zoneId' ), '' ) )
 	{
 
-		$requestBody = '';
+		$requestBody = array();
 		if( $url )
-			$requestBody = '{"files": ["' . $url . '"]}';
+		{
+			if( Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'urlByPrfx' ), false ) )
+			{
+				$requestBody[ 'prefixes' ] = array( Net::GetUrlWithoutProto( Net::UrlDeParse( Net::UrlParse( $url ), 0, array(), array( PHP_URL_SCHEME, PHP_URL_HOST, PHP_URL_PORT, PHP_URL_PATH ) ) ) );
+			}
+			else
+			{
+				$requestBody[] = $url;
+
+				$requestBody = array( 'files' => $requestBody );
+			}
+		}
 		else
-			$requestBody = '{"purge_everything":true}';
+			$requestBody[ 'purge_everything' ] = true;
 
 		$aHdr = array( 'Content-Type' => 'application/json' );
+		$requestBody = json_encode( $requestBody );
 		switch( Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'auth' ), '' ) )
 		{
 		case 'key':

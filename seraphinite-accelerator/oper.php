@@ -124,7 +124,36 @@ function _CacheDirWalk( $siteId, $siteSubId, $aViewId, &$ctxWalk, $spec = null, 
 
 	if( $cbObj || $cbPath )
 	{
-		foreach( ( $siteSubId === null ) ? @glob( GetCacheViewsDir( $siteCacheRootPath ) . '*' ) : array( GetCacheViewsDir( $siteCacheRootPath ) . '-' . $siteSubId ) as $viewDir )
+		if( ($ctx[ 'spec' ][ 'crObjIfNoExist' ]??null) )
+		{
+			$pathCr = GetCacheViewsDir( $siteCacheRootPath, $siteSubId ) . '/';
+			foreach( $aViewId ? array_map( function( $viewIdFilter ) { return( Gen::StrEndsWith( $viewIdFilter, '*' ) ? substr( $viewIdFilter, 0, -1 ) : $viewIdFilter ); }, $aViewId ) : array( 'cmn' ) as $viewId )
+			{
+
+				$fileCr = $pathCr . $viewId . '/c/' . ( string )( int )($ctx[ 'spec' ][ 'userId' ]??null) . '/s/@/s/@/o/';
+				if( ($ctx[ 'spec' ][ 'objPathMask' ]??null) )
+				{
+
+				}
+				else
+				{
+					$objPathSpec = ($ctx[ 'spec' ][ 'objPath' ]??null);
+					if( $objPathSpec )
+						$fileCr .= $objPathSpec . '/';
+
+					$fileCr .= '@';
+					if( ($ctx[ 'spec' ][ 'pathIsDir' ]??null) )
+						$fileCr .= 'd';
+					$fileCr .= '.html.dat';
+
+					Gen::FilePutContentWithMakeDir( $fileCr, '', 'x' );
+				}
+			}
+
+			unset( $objPathSpec, $fileCr, $pathCr );
+		}
+
+		foreach( ( $siteSubId === null ) ? @glob( GetCacheViewsDir( $siteCacheRootPath ) . '*' ) : array( GetCacheViewsDir( $siteCacheRootPath, $siteSubId ) ) as $viewDir )
 		{
 			$ctx2 = new AnyObj();
 			$ctx2 -> ctx = &$ctx;
@@ -903,7 +932,7 @@ function CacheOpPost( $postId, $reason, $priority = 0, $proc = null, $cbIsAborte
 	$ctx -> priority = $priority;
 	$ctx -> procDef = $proc !== null ? $proc : Gen::GetArrField( $sett, array( 'cache', 'autoProc' ), false );
 	$ctx -> urls = array( true => array() );
-	$ctx -> cb =
+	$ctx -> cbUrlOp =
 		function( $ctx, $url, $procChange = null, $priorityChange = 0 )
 		{
 			if( !is_bool( $ctx -> cbIsAborted ) && call_user_func( $ctx -> cbIsAborted ) )
@@ -1046,6 +1075,7 @@ function CacheOpUrls( $isExpr, $urls, $op, $priority = 0, $cbIsAborted = true, $
 
 	$ctx -> settCache = Gen::GetArrField( Plugin::SettGet(), array( 'cache' ), array() );
 	$ctx -> viewsHeaders = CacheOpGetViewsHeaders( $ctx -> settCache, $ctx -> viewId );
+	$ctx -> crObjIfNoExist = !($ctx -> settCache[ 'updByInit' ]??null) && ( $op == 0 || $op == 3 );
 
 	$ctx -> cbUrlOp =
 		function( $ctx, $url, $procChange = null, $priorityChange = 0 )
@@ -1059,8 +1089,6 @@ function CacheOpUrls( $isExpr, $urls, $op, $priority = 0, $cbIsAborted = true, $
 			$ctx -> procCur = $procChange !== null ? $procChange : $ctx -> procDef;
 			$ctx -> priorityCur = CacheOpChangePriority( $ctx -> priority, $priorityChange );
 
-			$ctx -> curPathIsDir = false;
-
 			$recurse = false;
 			$mask = false;
 			if( Gen::StrEndsWith( $path, '/*' ) )
@@ -1069,13 +1097,11 @@ function CacheOpUrls( $isExpr, $urls, $op, $priority = 0, $cbIsAborted = true, $
 				$recurse = true;
 			}
 
+			$ctx -> curPathIsDir = Gen::StrEndsWith( $path, '/' );
 			if( strpos( $path, '*' ) !== false )
-			{
 				$mask = true;
-				$ctx -> curPathIsDir = Gen::StrEndsWith( $path, '/' );
-			}
 
-			if( _CacheDirWalk( $ctx -> curSiteId, $siteSubId, _CacheOp_GetViewsForDirWalk( $ctx -> viewId ), $ctx, array( 'objPath' => strtolower( trim( $path, '/' ) ), 'objPathRecurse' => $recurse, 'objPathMask' => $mask, 'userId' => $ctx -> userId ),
+			if( _CacheDirWalk( $ctx -> curSiteId, $siteSubId, _CacheOp_GetViewsForDirWalk( $ctx -> viewId ), $ctx, array( 'objPath' => strtolower( trim( $path, '/' ) ), 'objPathRecurse' => $recurse, 'objPathMask' => $mask, 'userId' => $ctx -> userId, 'crObjIfNoExist' => $ctx -> crObjIfNoExist, 'pathIsDir' => $ctx -> curPathIsDir ),
 				function( &$ctx, $isUserCtx, $objFile )
 				{
 					if( $ctx -> isAborted() )
@@ -1163,7 +1189,7 @@ function CacheOpGetViewsHeaders( $settCache, $viewId = null )
 
 	foreach( $viewId === null ? array( 'cmn' ) : $viewId as $viewIdI )
 		if( CacheOpViewsHeadersGetViewId( $viewIdI ) == 'cmn' )
-			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9' );
+			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10' );
 
 	if( ($settCache[ 'views' ]??null) )
 	{

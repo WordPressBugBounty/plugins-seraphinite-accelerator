@@ -12,7 +12,7 @@ require_once( __DIR__ . '/Cmn/Db.php' );
 require_once( __DIR__ . '/Cmn/Img.php' );
 require_once( __DIR__ . '/Cmn/Plugin.php' );
 
-const PLUGIN_SETT_VER								= 207;
+const PLUGIN_SETT_VER								= 209;
 const PLUGIN_DATA_VER								= 1;
 const PLUGIN_EULA_VER								= 1;
 const QUEUE_DB_VER									= 4;
@@ -1324,6 +1324,28 @@ function OnOptRead_Sett( $sett, $verFrom )
 		}
 	}
 
+	if( $verFrom && $verFrom < 208 )
+	{
+		Gen::SetArrField( $sett,array( 'cache', 'cloudflare', 'urlByPrfx' ), false );
+	}
+
+	if( $verFrom && $verFrom < 209 )
+	{
+		{
+			$fld = array( 'cache', 'updPostDeps' );
+			$a = Gen::GetArrField( $sett, $fld, array() );
+
+			foreach( $a as &$ae )
+			{
+				$ae = preg_replace( '@\\@(pageNums|commentPageNums)($|[^\\@])@', '@${1}@3,*${2}', $ae );
+				$ae = str_replace( '@PROC@NO:@termsOfClass@categories,tags@{post_type}@{ID}', '@PROC@NO:@terms@*@{ID}', $ae );
+			}
+			unset( $ae );
+
+			Gen::SetArrField( $sett, $fld, $a );
+		}
+	}
+
 	return( $sett );
 }
 
@@ -1455,6 +1477,7 @@ function OnOptGetDef_Sett()
 				'email' => '',
 				'apiKey' => '',
 				'apiToken' => '',
+				'urlByPrfx' => true,
 			),
 			'nginx' => array(
 				'method'=> '3rdp',
@@ -1479,10 +1502,11 @@ function OnOptGetDef_Sett()
 			'updPostOp' => 0,
 			'updPostDeps' => array(
 				'@home',
-				'@post@{ID}:@PROC@NO:@pageNums',
-				'@post@{ID}:@PROC@NO:@commentPageNums',
-				'@postsBase@{post_type}:<|@PROC@NO:@pageNums|@PROC@NO:@commentPageNums>',
-				'@PROC@NO:@termsOfClass@categories,tags@{post_type}@{ID}:<|@pageNums|@commentPageNums>',
+				'@post@{ID}:@PROC@NO:@pageNums@3,*',
+				'@post@{ID}:@PROC@NO:@commentPageNums@3,*',
+				'@postsBase@{post_type}:<|@PROC@NO:@pageNums@3,*|@PROC@NO:@commentPageNums@3,*>',
+				'@PROC@NO:@terms@*@{ID}:<|@pageNums@3,*|@commentPageNums@3,*>',
+				'@PROC@NO:@author@{post_author}',
 			),
 			'updPostMeta' => false,
 			'updPostMetaExcl' => array(
@@ -3888,7 +3912,7 @@ function IsUriByPartsExcluded( $settCache, $path, &$query )
 	}
 
 	_NormalizeExclPath( $path );
-	$res = !!_ContProcGetExclStatus( $settCache, Gen::GetArrField( $settCache, array( 'ctxGrps' ), array() ), null, null, $path, $path, $query, true );
+	$skipStatus = _ContProcGetExclStatus( $settCache, Gen::GetArrField( $settCache, array( 'ctxGrps' ), array() ), null, null, $path, $path, $query, true );
 
 	if( $bDeParseArgs )
 	{
@@ -3897,7 +3921,7 @@ function IsUriByPartsExcluded( $settCache, $path, &$query )
 			$query = null;
 	}
 
-	return( $res );
+	return( $skipStatus );
 }
 
 function CheckPathInUriList( $a, $path, $pathOrig = null )
@@ -4476,7 +4500,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -5847,6 +5871,71 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 	return( $res );
 }
 
+function CachePostSkippedPageEx( $skipStatus, $method , $url, $siteId, $priority, $priorityInitiator, $headers = null, $time = null )
+{
+
+	if( !$url )
+		return( false );
+
+	if( $priorityInitiator === null )
+		$priorityInitiator = $priority;
+
+	$settCache = Gen::GetArrField( Plugin::SettGet(), array( 'cache' ), array() );
+
+	if( $time === null )
+		$time = microtime( true );
+
+	if( !is_array( $headers ) )
+		$headers = array();
+
+	$id = $url . $priority;
+	$idLearn = $url . -480;
+	foreach( $headers as $header => $headerVal )
+	{
+		$headerVal = $header . ( is_array( $headerVal ) ? implode( '', $headerVal ) : $headerVal );
+		$id .= $headerVal;
+		$idLearn .= $headerVal;
+	}
+	$id = md5( $id, true );
+	$idLearn = md5( $idLearn, true );
+
+	$viewName = null;
+	if( $viewsDeviceGrp = GetCacheViewDeviceGrp( $settCache, strtolower( isset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] ) ? $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] : ($headers[ 'User-Agent' ]??'') ) ) )
+		$viewName = GetViewDeviceGrpNameFromData( $viewsDeviceGrp );
+
+	$dirQueue = GetCacheDir() . '/q/' . $siteId;
+
+	$data = array( 'p' => $priorityInitiator, 'u' => $url, 'h' => $headers, 'v' => $viewName );
+	if( $method && $method != 'GET' )
+		$data[ 'm' ] = $method;
+
+	{
+		$data[ 'td' ] = 0;
+		$data[ 'hr' ] = Gen::S_FALSE;
+		$data[ 'r' ] = $skipStatus;
+
+		$item = array( 'p' => -1000, 't' => $time, 'd' => Gen::Serialize( $data ) );
+	}
+
+	{
+		$lock = new Lock( 'l', $dirQueue );
+		if( !$lock -> Acquire() )
+		{
+
+			return( false );
+		}
+
+		$aDone = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, 2 ) );
+
+		$aDone[ $id ] = $item;
+
+		$aDone -> dispose(); $lock -> Release();
+		unset( $aInitial, $aProgress, $aDone, $lock );
+	}
+
+	return( true );
+}
+
 function QueueItem_SetSelfLearn( $id, $siteId, $lrnId )
 {
 	$dirQueue = GetCacheDir() . '/q/' . $siteId;
@@ -6088,7 +6177,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6613,7 +6702,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 

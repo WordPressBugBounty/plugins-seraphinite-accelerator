@@ -786,6 +786,7 @@ class Ui
 		Gen::SetArrField( $attrs, 'class.+', 'seraph_accel_TokensList seraph_accel_textarea rs' );
 		Gen::SetArrField( $attrs, 'style.overflow', 'scroll' );
 		Gen::SetArrField( $attrs, 'style.resize', 'vertical' );
+		Gen::SetArrField( $attrs, 'style.overflow-wrap', 'anywhere' );
 
 		return( Ui::Tag( 'div', Ui::TagOpen( 'input', $attrsVal, true ), $attrs ) );
 	}

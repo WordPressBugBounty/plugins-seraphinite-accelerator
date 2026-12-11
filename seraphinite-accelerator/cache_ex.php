@@ -66,7 +66,7 @@ function _ProcessOutHdrTrace( $sett, $bHdr, $bLog, $state, $data = null, $dscFil
 		}
 
 	if( $bHdr )
-		@header( 'X-Seraph-Accel-Cache: 2.31.9;' . $debugInfo );
+		@header( 'X-Seraph-Accel-Cache: 2.31.10;' . $debugInfo );
 
 	if( $bLog )
 	{
@@ -735,23 +735,10 @@ function CacheSetCurRequestToPrepareAsync( $siteId, $tmp = false, $bgEnabled = f
 
 	if( !$bgEnabled && $siteId && !$tmp && $seraph_accel_g_simpCacheMode === null )
 	{
-		Gen::MakeDir( $fileTempQueue = GetCacheDir() . '/qt', true );
-		if( $fileTempQueue = tempnam( $fileTempQueue, '' ) )
-		{
-			if( @file_put_contents( $fileTempQueue, @serialize( array( 'u' => $obj -> url, 's' => $siteId, 'p' => 10, 'h' => $obj -> hdrs, 't' => microtime( true ) ) ) ) !== false )
-			{
 
-				if( @rename( $fileTempQueue, $fileTempQueue . '.dat' ) )
-				{
+		if( CachePostPreparePageEx( null, $obj -> url, $siteId, 10, null, $obj -> hdrs ) !== false )
+			return( true );
 
-					return( true );
-				}
-				else
-					@unlink( $fileTempQueue );
-			}
-			else
-				@unlink( $fileTempQueue );
-		}
 	}
 
 	if( !$early )
@@ -1008,7 +995,7 @@ function GetCacheViewId( $ctxCache, $settCache, $userAgent, $path, $pathOrig, &$
 	if( ($settCache[ 'normAgent' ]??null) )
 	{
 		$_SERVER[ 'SERAPH_ACCEL_ORIG_USER_AGENT' ] = ($_SERVER[ 'HTTP_USER_AGENT' ]??'');
-		$_SERVER[ 'HTTP_USER_AGENT' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.9';
+		$_SERVER[ 'HTTP_USER_AGENT' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10';
 	}
 
 	if( ($settCache[ 'views' ]??null) )

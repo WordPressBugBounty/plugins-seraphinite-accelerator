@@ -365,7 +365,8 @@ function _Process( $sites )
 
 		$ctxPathId = $userId . '/s/' . $sessId;
 
-		if( !$seraph_accel_g_cacheCtxSkip && Gen::GetArrField( $settCache, array( 'ctx' ), false ) )
+		$seraph_accel_g_ctxCache -> cacheCtx = !$seraph_accel_g_cacheCtxSkip && Gen::GetArrField( $settCache, array( 'ctx' ), false );
+		if( $seraph_accel_g_ctxCache -> cacheCtx )
 		{
 			$_SERVER[ 'HTTP_X_SERAPH_ACCEL_SESSID' ] = $userId . '/' . $sessId;
 
@@ -477,7 +478,7 @@ function _Process( $sites )
 
 		if( $dscFileTm === false )
 		{
-			if( $seraph_accel_g_prepPrms === null && !($settCache[ 'updByInit' ]??null) )
+			if( $seraph_accel_g_prepPrms === null && !($settCache[ 'updByInit' ]??null) && ( !$seraph_accel_g_ctxCache -> isUserSess || !$seraph_accel_g_ctxCache -> cacheCtx ) )
 			{
 				$seraph_accel_g_cacheSkipData = array( 'skipped', array( 'reason' => 'initial' ) );
 				return( Gen::S_FALSE );
@@ -588,7 +589,11 @@ function _Process( $sites )
 		{
 			if( $bSkipCacheContentStart )
 				return( Gen::S_FALSE );
-			$reasonOutputErr = 'brokenDsc';
+
+			if( !@filesize( $seraph_accel_g_dscFile ) )
+				$reasonOutputErr = 'initial';
+			else
+				$reasonOutputErr = 'brokenDsc';
 		}
 		else
 		{

@@ -840,24 +840,29 @@ function _CacheObjFileOp( $lock, $objFile, $op )
 	switch( $op )
 	{
 	case 0:
-		$lock -> Acquire();
+		if( $lock -> Acquire() )
+		{
+			if( Gen::StrEndsWith( $objFile, '.p' ) )
+				@unlink( $objFile );
+			else
+				@touch( $objFile, 0 );
 
-		if( Gen::StrEndsWith( $objFile, '.p' ) )
-			@unlink( $objFile );
-		else
-			@touch( $objFile, 0 );
+			$lock -> Release();
+		}
 
-		$lock -> Release();
 		break;
 
 	case 2:
-		$lock -> Acquire();
+		if( $lock -> Acquire() )
+		{
 
-		@unlink( $objFile );
-		$lock -> Release();
+			@unlink( $objFile );
+
+			$lock -> Release();
+		}
+
 		break;
 	}
-
 }
 
 function CacheOpUser( $userId, $op )
@@ -1189,7 +1194,7 @@ function CacheOpGetViewsHeaders( $settCache, $viewId = null )
 
 	foreach( $viewId === null ? array( 'cmn' ) : $viewId as $viewIdI )
 		if( CacheOpViewsHeadersGetViewId( $viewIdI ) == 'cmn' )
-			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10' );
+			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32' );
 
 	if( ($settCache[ 'views' ]??null) )
 	{

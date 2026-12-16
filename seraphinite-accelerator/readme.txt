@@ -3,9 +3,9 @@ Contributors: seraphinitesoft
 Donate link: https://www.s-sols.com/products/wordpress/accelerator#offer
 Tags: optimize,pagespeed,performance,speed up,cache
 Requires PHP: 7.2
-Requires at least: 4.5
+Requires at least: 4.6
 Tested up to: 7.2
-Stable tag: 2.31.10
+Stable tag: 2.32
 License: GPLv2 or later (if another license is not provided)
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Privacy policy: https://www.s-sols.com/privacy-policy
@@ -77,7 +77,7 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 
 **Requirements**
 
-*	[WordPress](https://wordpress.org/download) 4.5 or higher.
+*	[WordPress](https://wordpress.org/download) 4.6 or higher.
 *	PHP 7.2 or higher.
 *	Browser (Google Chrome, Firefox, IE).
 
@@ -163,6 +163,20 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 17. Settings - Advanced.
 
 == Changelog ==
+
+= 2.32 =
+
+Improvements:
+
+* Asynchronous tasks: ability to work without separate task manager thread.
+* Internal lockings are always with timeout.
+* Limit optimization by CPU time usage.
+* Manual cache updating: Skipped URLs are visible in completed items.
+
+Fixes:
+
+* Saving settings: styles content is empty on latest WP.
+* Viewable post types enumeration includes excluded from search types.
 
 = 2.31.10 =
 

@@ -12,7 +12,7 @@ require_once( __DIR__ . '/Cmn/Db.php' );
 require_once( __DIR__ . '/Cmn/Img.php' );
 require_once( __DIR__ . '/Cmn/Plugin.php' );
 
-const PLUGIN_SETT_VER								= 209;
+const PLUGIN_SETT_VER								= 210;
 const PLUGIN_DATA_VER								= 1;
 const PLUGIN_EULA_VER								= 1;
 const QUEUE_DB_VER									= 4;
@@ -1346,6 +1346,11 @@ function OnOptRead_Sett( $sett, $verFrom )
 		}
 	}
 
+	if( $verFrom && $verFrom < 210 )
+	{
+		Gen::SetArrField( $sett, array( 'contPr', 'quotaGlob' ), array( 'h' => array( 'c' => 0 ), 'd' => array( 'c' => 0 ), 'm' => array( 'c' => 0 ) ) );
+	}
+
 	return( $sett );
 }
 
@@ -1490,10 +1495,10 @@ function OnOptGetDef_Sett()
 			'cron' => false,
 			'forceAdvCache' => false,
 
-			'lazyInv' => true,
+			'lazyInv' => false,
 			'lazyInvInitTmp' => true,
 			'lazyInvForcedTmp' => true,
-			'lazyInvTmp' => false,
+			'lazyInvTmp' => true,
 			'fastTmpOpt' => true,
 			'lazyInvFr' => true,
 
@@ -1978,6 +1983,8 @@ function OnOptGetDef_Sett()
 		'contPr' => array(
 			'enable' => true,
 			'normalize' => 1|2,
+
+			'quotaGlob' => array( 'h' => array( 'c' => 600 ), 'd' => array( 'c' => 4000 ), 'm' => array( 'c' => 100000 ) ),
 
 			'normUrl' => false,
 			'normUrlMode' => 2,
@@ -2878,7 +2885,7 @@ function OnOptGetDef_Sett()
 		'asyncMode' => '',
 		'asyncUseCmptNbr' => false,
 		'asyncSmpOpt' => true,
-		'asyncMgrMaxRunTime' => 7,
+		'asyncMgrMaxRunTime' => 0,
 	) );
 }
 
@@ -3230,8 +3237,10 @@ function CacheCwEx( $settCache, $dataPath, $composite, $content, $type, $oiCfn )
 		$oiCf = $dataPath . '/' . $oiCfn . $dataFileExt;
 
 		$lock = new Lock( 'dtl', dirname( $dataPath ) );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
 		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+
 			$writeOk = false;
 			Gen::LastErrDsc_Set( $lock -> GetErrDescr() );
 			break;
@@ -3336,8 +3345,9 @@ function CacheCcEx( $dataPath, $type, $oiCfn )
 	$oiCf = $dataPath . '/' . $oiCfn;
 
 	$lock = new Lock( 'dtl', dirname( $dataPath ) );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 5 ) )
 	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 		Gen::LastErrDsc_Set( $lock -> GetErrDescr() );
 		return( null );
 	}
@@ -3445,8 +3455,11 @@ function CacheDscUpdate( $lock, $settCache, $content, $deps, $subParts, $dataPat
 	if( $deps )
 		$dsc[ 's' ] = $deps;
 
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 2 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
 		return( null );
+	}
 
 	if( $writeOk )
 	{
@@ -4500,7 +4513,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -4557,8 +4570,11 @@ function Queue_IsPriorFirst( $siteId, $priority )
 	$dirQueue = GetCacheDir() . '/q/' . $siteId;
 
 	$lock = new Lock( 'l', $dirQueue );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 5 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 		return( false );
+	}
 
 	$res = false;
 
@@ -4617,8 +4633,11 @@ function OnAsyncTask_QueueProcessItems( $args )
 		$dirQueue = GetCacheDir() . '/q/' . $siteId;
 
 		$lock = new Lock( 'l', $dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
+		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			continue;
+		}
 
 		$aProgress = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, 1 ) );
 		$aDone = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, 2 ) );
@@ -4756,6 +4775,8 @@ function OnAsyncTask_QueueProcessItems( $args )
 
 					if( $bRepeat )
 						$data[ 'rpt' ] = false;
+					else if( $nMaxItems > 0 )
+						$nMaxItems --;
 				}
 
 				$item[ 'd' ] = Gen::Serialize( $data );
@@ -4828,8 +4849,11 @@ function OnAsyncTask_QueueProcessItems( $args )
 			continue;
 
 		$lock = new Lock( 'l', $dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
+		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			continue;
+		}
 
 		$aInitial = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, 0 ) );
 		$aSiteItems[ count( $aSiteItems ) - 1 ][ 'a' ] = $aInitial -> slice( 0, $nMaxItems );
@@ -4887,17 +4911,77 @@ function OnAsyncTask_QueueProcessItems( $args )
 		return;
 	}
 
+	$aSiteItemsProcess = array();
 	foreach( $items as $id => $item )
+		$aSiteItemsProcess[ $item[ 's' ] ][ $id ] = $item;
+	unset( $items );
+
+	$bProcQuotaReached = $aSiteItemsProcess && Stat_IsProcQuotaReached( $settGlobal );
+
+	foreach( $aSiteItemsProcess as $siteId => $items )
 	{
-		$prior = ( int )($item[ 'p' ]??null);
+		if( $bProcQuotaReached )
+		{
 
-		if( isset( $aCurItemsPrior[ -480 ] ) && $prior > -480 )
-		    continue;
+			{
+				if( Wp::IsMultisite() )
+					PluginOptions::SetBlogId( GetBlogIdFromSiteId( $siteId ) );
+				$sett = Plugin::SettGet( Gen::CallFunc( 'seraph_accel_siteSettInlineDetach', array( $siteId ) ) );
+				PluginOptions::UnsetBlogId();
+			}
 
-		$aCurItemsPrior[ $prior ] = true;
+			if( !( Gen::GetArrField( $sett, array( 'cache', 'procEngn' ), 1 ) & 4 ) )
+			{
+				$dirQueue = GetCacheDir() . '/q/' . $item[ 's' ];
 
-		Plugin::AsyncTaskPostEx( 'CacheProcessItem', ( int )($item[ 'tp' ]??0) == 0 && ( $asyncMode == 'ec' || ($settGlobal[ 'asyncSmpOpt' ]??null) ), array( 'id' => $id, 'siteId' => $item[ 's' ] ) );
+				$lock = new Lock( 'l', $dirQueue );
+				if( $lock -> Acquire( 5 ) )
+				{
+					$aInitial = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, 0 ) );
+					$aDone = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, 2 ) );
 
+					foreach( $items as $id => $item )
+					{
+						unset( $aInitial[ $id ] );
+
+						$data = Gen::GetArrField( Gen::Unserialize( ($item[ 'd' ]??null) ), array( '' ), array() );
+						{
+							$data[ 'rpt' ] = $tmCur;
+							if( !isset( $data[ 'rdr' ] ) )
+								$data[ 'rdr' ] = 0;
+							if( !isset( $data[ 'to' ] ) )
+								$data[ 'to' ] = ( float )($item[ 't' ]??null);
+							$data[ 'hr' ] = Gen::S_FALSE;
+							$data[ 'r' ] = 'procQuotaReached';
+						}
+						$item[ 'd' ] = Gen::Serialize( $data );
+						unset( $data );
+						$aDone[ $id ] = $item;
+					}
+
+					$aInitial -> dispose(); $aDone -> dispose(); $lock -> Release();
+					unset( $aInitial, $aDone );
+				}
+				else
+					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+				unset( $lock );
+
+				continue;
+			}
+		}
+
+		foreach( $items as $id => $item )
+		{
+			$prior = ( int )($item[ 'p' ]??null);
+
+			if( isset( $aCurItemsPrior[ -480 ] ) && $prior > -480 )
+				continue;
+
+			$aCurItemsPrior[ $prior ] = true;
+
+			Plugin::AsyncTaskPostEx( 'CacheProcessItem', ( int )($item[ 'tp' ]??0) == 0 && ( $asyncMode == 'ec' || ($settGlobal[ 'asyncSmpOpt' ]??null) ), array( 'id' => $id, 'siteId' => $item[ 's' ] ) );
+
+		}
 	}
 
 }
@@ -4992,8 +5076,11 @@ function ProcessCtlData_IsAborted( $fileCtl )
 		return;
 
 	$lock = new Lock( 'pl', GetCacheDir() );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 1 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
 		return;
+	}
 
 	$res = !@file_exists( $fileCtl . '.dat' );
 	$lock -> Release();
@@ -5021,8 +5108,11 @@ function ProcessCtlData_Init( $fileCtlDir, $data )
 function ProcessCtlData_Del( $fileCtl )
 {
 	$lock = new Lock( 'pl', GetCacheDir() );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 1 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
 		return;
+	}
 
 	@unlink( $fileCtl . '.dat' );
 	@unlink( $fileCtl );
@@ -5044,12 +5134,13 @@ function ProcessCtlData_DelSmart( $fileCtl, $bClnDsc = null )
 		if( $bClnDsc && ( $dscFile = Gen::GetArrField( $ctlRes, array( 'dscFile' ) ) ) )
 		{
 			$lock = new DscLockUpdater();
-			$lock -> Acquire();
+			if( $lock -> Acquire() )
+			{
+				@unlink( $dscFile . '.pp' );
+				@unlink( $dscFile . '.p' );
 
-			@unlink( $dscFile . '.pp' );
-			@unlink( $dscFile . '.p' );
-
-			$lock -> Release();
+				$lock -> Release();
+			}
 		}
 	}
 
@@ -5059,8 +5150,11 @@ function ProcessCtlData_DelSmart( $fileCtl, $bClnDsc = null )
 function ProcessCtlData_Get( $fileCtl, &$isLive = null )
 {
 	$lock = new Lock( 'pl', GetCacheDir() );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 1 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
 		return( Gen::E_FAIL );
+	}
 
 	if( Gen::FileContentExclusive_Open( $hFileCtl, $fileCtl ) !== Gen::E_BUSY )
 	{
@@ -5088,9 +5182,9 @@ function ProcessCtlData_Update( $fileCtl, $data, $clearPrev = false, $lifeCtlOpe
 		return( true );
 
 	$lock = new Lock( 'pl', GetCacheDir() );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 1 ) )
 	{
-
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
 		return( false );
 	}
 
@@ -5394,9 +5488,9 @@ class ProcessQueueItemCtx
 		{
 			{
 				$lock = new Lock( 'l', $this -> dirQueue );
-				if( !$lock -> Acquire() )
+				if( !$lock -> Acquire( 5 ) )
 				{
-
+					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 					return;
 				}
 
@@ -5426,9 +5520,9 @@ class ProcessQueueItemCtx
 
 			{
 				$lock = new Lock( 'l', $this -> dirQueue );
-				if( !$lock -> Acquire() )
+				if( !$lock -> Acquire( 5 ) )
 				{
-
+					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 					return;
 				}
 
@@ -5507,7 +5601,9 @@ function _CacheProcessItem_RunSmpOpt( $asyncMode, $url )
 {
 
 	$tmStamp = microtime( true );
-	return( ProcessQueueItemCtx::MakeRequest( $asyncMode, 'GET', Net::UrlAddArgs( Plugin::AsyncTaskPushGetUrlEx( $url, 'O', $tmStamp ), array( 'nonce' => hash_hmac( 'md5', Plugin::AsyncTaskPushGetTimerun( $tmStamp ), GetSalt() ) ) ), array(  ) ) );
+	$res = ProcessQueueItemCtx::MakeRequest( $asyncMode, 'GET', Net::UrlAddArgs( Plugin::AsyncTaskPushGetUrlEx( $url, 'O', $tmStamp ), array( 'nonce' => hash_hmac( 'md5', Plugin::AsyncTaskPushGetTimerun( $tmStamp ), GetSalt() ) ) ), array(  ) );
+
+	return( $res );
 }
 
 function OnAsyncTask_CacheProcessItem( $args )
@@ -5520,8 +5616,11 @@ function OnAsyncTask_CacheProcessItem( $args )
 	$ctx -> item = null;
 	{
 		$lock = new Lock( 'l', $ctx -> dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
+		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			return;
+		}
 
 		$aInitial = new ArrayOnFiles( Queue_GetStgPrms( $ctx -> dirQueue, 0 ) );
 		$ctx -> item = $aInitial[ $ctx -> id ];
@@ -5552,7 +5651,7 @@ function OnAsyncTask_CacheProcessItem( $args )
 		$ctx -> item[ 'd' ] = Gen::Serialize( $ctx -> data );
 
 		$lock = new Lock( 'l', $ctx -> dirQueue );
-		if( $lock -> Acquire() )
+		if( $lock -> Acquire( 5 ) )
 		{
 			$aInitial = new ArrayOnFiles( Queue_GetStgPrms( $ctx -> dirQueue, 0 ) );
 			$aDone = new ArrayOnFiles( Queue_GetStgPrms( $ctx -> dirQueue, 2 ) );
@@ -5561,8 +5660,11 @@ function OnAsyncTask_CacheProcessItem( $args )
 			$aDone[ $ctx -> id ] = $ctx -> item;
 
 			$aInitial -> dispose(); $aDone -> dispose();
+
+			$lock -> Release();
 		}
-		$lock -> Release();
+		else
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 		unset( $aInitial, $aDone, $lock );
 
 		return;
@@ -5576,9 +5678,9 @@ function OnAsyncTask_CacheProcessItem( $args )
 
 	{
 		$lock = new Lock( 'l', $ctx -> dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
 		{
-
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			return;
 		}
 
@@ -5680,7 +5782,7 @@ function CacheInitQueueTable( $force = false )
 	{
 		$nRowsChunk = 100;
 		$dbtran = new Lock( 'ql', GetCacheDir() );
-		if( $dbtran -> Acquire() )
+		if( $dbtran -> Acquire( 300 ) )
 		{
 			$run = true;
 			$tmStart = time();
@@ -5705,7 +5807,7 @@ function CacheInitQueueTable( $force = false )
 						{
 							$dirQueue = GetCacheDir() . '/q/' . $siteId;
 							$lock = new Lock( 'l', $dirQueue );
-							if( $lock -> Acquire() )
+							if( $lock -> Acquire( 5 ) )
 							{
 								$a = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, $state ) );
 								$a[ $id ] = $item;
@@ -5713,6 +5815,8 @@ function CacheInitQueueTable( $force = false )
 
 								$lock -> Release();
 							}
+							else
+								LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 							unset( $lock );
 						}
 
@@ -5809,7 +5913,7 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 		$count = 0;
 		{
 			$lock = new Lock( 'l', $dirQueue );
-			if( $lock -> Acquire() )
+			if( $lock -> Acquire( 5 ) )
 			{
 				$aInitial = new ArrayOnFiles( Queue_GetStgPrms( $dirQueue, 0 ) );
 				$count = $aInitial -> count();
@@ -5817,6 +5921,8 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 
 				$lock -> Release();
 			}
+			else
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 
 			unset( $aInitial, $lock );
 		}
@@ -5838,9 +5944,9 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 
 	{
 		$lock = new Lock( 'l', $dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
 		{
-
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			return( false );
 		}
 
@@ -5853,7 +5959,7 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 		$res = false;
 		if( !isset( $aProgress[ $id ] ) )
 		{
-			$aInitial[ $id ] = array( 'p' => $priority, 't' => $time, 'd' => Gen::Serialize( $data ) );
+			$aInitial -> setItem( $id, array( 'p' => $priority, 't' => $time, 'd' => Gen::Serialize( $data ) ), 'noSetIfExists' );
 			$res = true;
 		}
 
@@ -5919,9 +6025,9 @@ function CachePostSkippedPageEx( $skipStatus, $method , $url, $siteId, $priority
 
 	{
 		$lock = new Lock( 'l', $dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
 		{
-
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			return( false );
 		}
 
@@ -5941,9 +6047,9 @@ function QueueItem_SetSelfLearn( $id, $siteId, $lrnId )
 	$dirQueue = GetCacheDir() . '/q/' . $siteId;
 
 	$lock = new Lock( 'l', $dirQueue );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 5 ) )
 	{
-
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 		return( false );
 	}
 
@@ -5990,9 +6096,9 @@ function CachePostPrepareObjEx( $type, $addr, $siteId, $priority, $data = array(
 
 	{
 		$lock = new Lock( 'l', $dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
 		{
-
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			return( false );
 		}
 
@@ -6022,8 +6128,9 @@ function CacheQueueDelete( $siteId )
 		$dirQueue = GetCacheDir() . '/q/' . $siteIdEnum;
 
 		$lock = new Lock( 'l', $dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
 		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			$res = false;
 			continue;
 		}
@@ -6054,7 +6161,7 @@ function ExtContents_Local_CacheGet( $siteCacheDir, $extCacheId )
 	$cacheDirExtObj = $siteCacheDir . '/eo';
 
 	$lock = new Lock( $cacheDirExtObj . '/l', false );
-	if( $lock -> Acquire() )
+	if( $lock -> Acquire( 2 ) )
 	{
 		$aIdx = new ArrayOnFiles( ExtContents_Local_GetIdxPrms( $cacheDirExtObj ) );
 
@@ -6089,6 +6196,8 @@ function ExtContents_Local_CacheGet( $siteCacheDir, $extCacheId )
 
 		$lock -> Release();
 	}
+	else
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
 
 	return( array( $file, $cont ) );
 }
@@ -6099,9 +6208,14 @@ function ExtContents_Local_CacheSet( $siteCacheDir, $extCacheId, $fileType, $con
 
 	$lock = new Lock( $cacheDirExtObj . '/l', false );
 
+	if( !$lock -> Acquire( 2 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
+		return;
+	}
+
 	Gen::FileWriteTmpAndReplace( $lock, Gen::GetFileDir( $lock -> GetFileName() ) . '/' . bin2hex( $contId ) . '.' . $fileType, $contCache, time() + $contCacheTtl );
 
-	if( $lock -> Acquire() )
 	{
 		$aIdx = new ArrayOnFiles( ExtContents_Local_GetIdxPrms( $cacheDirExtObj ) );
 
@@ -6109,14 +6223,13 @@ function ExtContents_Local_CacheSet( $siteCacheDir, $extCacheId, $fileType, $con
 
 		$aIdx -> dispose();
 		unset( $aIdx );
-
-		$lock -> Release();
 	}
+
+	$lock -> Release();
 }
 
 function ExtContents_Local_CacheClean( $siteCacheDir, $tm, $tmCur, $cbIsAborted )
 {
-	$lock = new Lock( $siteCacheDir . '/eo/l', false );
 
 	$ctx = new AnyObj();
 	$ctx -> tm = $tm;
@@ -6177,7 +6290,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6422,19 +6535,6 @@ function GetVirtUriPathsFromSett( $sett )
 	return( Gen::GetArrField( unserialize( ( string )base64_decode( Gen::GetArrField( $sett, array( 'cache', '_vPth' ), '' ) ) ), array( '' ), array() ) );
 }
 
-function _FileReadWithLocker( $file, $lock = null )
-{
-	if( !$lock )
-		$lock = new Lock( $fileTmp . '.l', false, true );
-
-	if( !$lock -> Acquire() )
-		return( false );
-
-	$data = file_exists( $file ) ? @file_get_contents( $file ) : false;
-	$lock -> Release();
-	return( $data );
-}
-
 function LastWarnDscs_Add( $txt )
 {
 	global $seraph_accel_g_aLastWarnDsc;
@@ -6477,7 +6577,14 @@ function GetCountryCodeByIp( $settCache, &$ip_address )
 function GetRegion2IPMap()
 {
 	$lock = new Lock( GetCacheDir() . '/db/l', false );
-	$data = ( string )_FileReadWithLocker( GetCacheDir() . '/db/mm/c2ip-v1.dat', $lock );
+
+	if( $lock -> Acquire( 5 ) )
+	{
+		$data = ( string )Gen::FileGetContents( GetCacheDir() . '/db/mm/c2ip-v1.dat' );
+		$lock -> Release();
+	}
+	else
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 	unset( $lock );
 
 	$aRegionsIp = @unserialize( $data );
@@ -6650,12 +6757,15 @@ class DscLockUpdater
 
 	function __destruct()
 	{
-		$this -> Release();
+		$this -> Release( true );
 	}
 
 	function Acquire()
 	{
-		return( $this -> lock -> Acquire() );
+		$res = $this -> lock -> Acquire( 2 );
+		if( $res === false )
+			LogWrite( 'Can\'t lock \'' . $this -> lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
+		return( $res !== false );
 	}
 
 	function Release( $force = false )
@@ -6702,7 +6812,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.31.10');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 
@@ -6771,6 +6881,199 @@ function CacheAdditional_UpdateCurUrl( $settCache, $srvUpd = false, $urlCur = nu
 		$aHdrs = array( $seraph_accel_g_ctxCache !== null ? $seraph_accel_g_ctxCache -> viewId : 'cur' => Net::GetRequestHeaders() );
 		CacheAdditional_WarmupUrl( $settCache, $urlCur, $aHdrs );
 	}
+}
+
+function _Stat_GetStgPrms( $dir, $periodId )
+{
+	return( array( 'dirFilesPattern' => $dir . '/v1/' . $periodId . '_*.dat.gz' ) );
+}
+
+function StatAdd( $siteId, $aStatAdd )
+{
+	$aPeriod = array(); $tmClean;
+	{
+		$dt = new \DateTime();
+
+		$aPeriod[ 'h' ] = Gen::AlignNLow( $dt -> getTimestamp(), (60 * 60) );
+		$aPeriod[ 'd' ] = Gen::AlignNLow( $dt -> getTimestamp(), ((60 * 60) * 24) );
+
+		list( $nCurYear, $nCurMonth ) = array_values( DateTime::GetFmtVals( $dt, 1, array( DateTime::FMT_YEAR, DateTime::FMT_MONTH ) ) );
+
+		$dt -> setTime( 0, 0 );
+		$dt -> setDate( $nCurYear, $nCurMonth, 1 );
+		$aPeriod[ 'm' ] = $dt -> getTimestamp();
+
+		$dt -> add( DateInterval::FromMonths( -1 ) );
+		$tmClean = $dt -> getTimestamp();
+
+		unset( $dt );
+	}
+
+	$dir = GetCacheDir() . '/s/' . $siteId . '/st/p';
+	$lock = new Lock( 'l', $dir );
+
+	if( !$lock -> Acquire( 3 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds', Ui::MsgWarn, 'Generic' );
+		return( Gen::E_FAIL );
+	}
+
+	$hr = Gen::S_OK;
+
+	foreach( $aPeriod as $periodId => $tmGranularity )
+	{
+		$a = new ArrayOnFiles( _Stat_GetStgPrms( $dir, $periodId ) );
+
+		foreach( $a as $tm => $aStat )
+			if( $tm < $tmClean )
+				unset( $a[ $tm ] );
+
+		$aStat = ($a[ $tmGranularity ]??array());
+		Gen::ArrPlus( $aStat, $aStatAdd );
+		if( $a -> setItem( $tmGranularity, $aStat ) === false )
+			$hr = Gen::E_FAIL;
+
+		$a -> dispose();
+	}
+
+	$lock -> Release();
+	return( $hr );
+}
+
+function Stat_IsProcQuotaReached( $settGlobal )
+{
+	$aQuotaGlobal = Gen::GetArrField( $settGlobal, array( 'contPr', 'quotaGlob' ), array() );
+
+	$sum = 0;
+	array_walk_recursive( $aQuotaGlobal,
+		function( $v ) use( &$sum )
+		{
+			if( is_numeric( $v ) )
+				$sum += $v;
+		}
+	);
+
+	if( !$sum )
+		return( false );
+
+	$aPeriod = array();
+	{
+		$dt = new \DateTime();
+		$aPeriod[ 'h' ] = Gen::AlignNLow( $dt -> getTimestamp(), (60 * 60) );
+		$aPeriod[ 'd' ] = Gen::AlignNLow( $dt -> getTimestamp(), ((60 * 60) * 24) );
+
+		list( $nCurYear, $nCurMonth ) = array_values( DateTime::GetFmtVals( $dt, 1, array( DateTime::FMT_YEAR, DateTime::FMT_MONTH ) ) );
+
+		$dt -> setTime( 0, 0 );
+		$dt -> setDate( $nCurYear, $nCurMonth, 1 );
+		$aPeriod[ 'm' ] = $dt -> getTimestamp();
+
+		foreach( $aPeriod as $periodId => $tmGranularity )
+			$aPeriod[ $periodId ] = array( 'tmGranularity' => $tmGranularity, 'stat' => array( 'c' => 0.0 ) );
+
+		unset( $dt );
+	}
+
+	foreach( GetSiteIds() as $siteId )
+	{
+		$dir = GetCacheDir() . '/s/' . $siteId . '/st/p';
+		$lock = new Lock( 'l', $dir );
+
+		if( !$lock -> Acquire( 3 ) )
+		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds', Ui::MsgWarn, 'Generic' );
+			continue;
+		}
+
+		foreach( $aPeriod as $periodId => &$period )
+		{
+			$a = new ArrayOnFiles( _Stat_GetStgPrms( $dir, $periodId ) );
+			Gen::ArrPlus( $period[ 'stat' ], ($a[ $period[ 'tmGranularity' ] ]??array()) );
+			$a -> dispose();
+			unset( $a );
+		}
+		unset( $period );
+
+		$lock -> Release();
+	}
+
+	foreach( $aPeriod as $periodId => $period )
+	{
+		$cpuMax = ($aQuotaGlobal[ $periodId ][ 'c' ]??0);
+		if( !$cpuMax )
+			continue;
+
+		if( ($period[ 'stat' ][ 'c' ]??0.0) > $cpuMax )
+			return( true );
+	}
+
+	return( false );
+}
+
+function Stat_IsProcQuotaEnabled( $settGlobal )
+{
+	$aQuotaGlobal = Gen::GetArrField( $settGlobal, array( 'contPr', 'quotaGlob' ), array() );
+
+	$sum = 0;
+	array_walk_recursive( $aQuotaGlobal,
+		function( $v ) use( &$sum )
+		{
+			if( is_numeric( $v ) )
+				$sum += $v;
+		}
+	);
+
+	return( !!$sum );
+}
+
+function Stat_Get( $siteId = null )
+{
+	$aPeriod = array();
+	{
+		$dt = new \DateTime();
+		$aPeriod[ 'h' ] = Gen::AlignNLow( $dt -> getTimestamp(), (60 * 60) );
+		$aPeriod[ 'd' ] = Gen::AlignNLow( $dt -> getTimestamp(), ((60 * 60) * 24) );
+
+		list( $nCurYear, $nCurMonth ) = array_values( DateTime::GetFmtVals( $dt, 1, array( DateTime::FMT_YEAR, DateTime::FMT_MONTH ) ) );
+
+		$dt -> setTime( 0, 0 );
+		$dt -> setDate( $nCurYear, $nCurMonth, 1 );
+		$aPeriod[ 'm' ] = $dt -> getTimestamp();
+
+		foreach( $aPeriod as $periodId => $tmGranularity )
+			$aPeriod[ $periodId ] = array( 'tmGranularity' => $tmGranularity, 'stat' => array( 'c' => 0.0 ) );
+
+		unset( $dt );
+	}
+
+	foreach( ( $siteId ? array( $siteId ) : GetSiteIds() ) as $siteId )
+	{
+		$dir = GetCacheDir() . '/s/' . $siteId . '/st/p';
+		$lock = new Lock( 'l', $dir );
+
+		if( !$lock -> Acquire( 3 ) )
+		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds', Ui::MsgWarn, 'Generic' );
+			continue;
+		}
+
+		foreach( $aPeriod as $periodId => &$period )
+		{
+			$a = new ArrayOnFiles( _Stat_GetStgPrms( $dir, $periodId ) );
+			Gen::ArrPlus( $period[ 'stat' ], ($a[ $period[ 'tmGranularity' ] ]??array()) );
+			$a -> dispose();
+			unset( $a );
+		}
+		unset( $period );
+
+		$lock -> Release();
+	}
+
+	foreach( $aPeriod as $periodId => &$period )
+		$period = $period[ 'stat' ];
+	unset( $period );
+
+	return( $aPeriod );
 }
 
 function IsBatCacheRtm()

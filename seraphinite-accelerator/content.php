@@ -168,7 +168,7 @@ function ContentProcess_InitLocalCbs( &$ctxProcess )
 		function( $cbs, $filePath, $data, $fileTime = null, $delIfFail = false )
 		{
 			$lock = new Lock( 'il', $cbs -> ctxProcess[ 'siteCacheRootDir' ] );
-			return( Gen::FileWriteTmpAndReplace( $lock, $filePath, $data, $fileTime, $delIfFail ) );
+			return( Gen::FileWriteTmpAndReplace( array( $lock, 5 ), $filePath, $data, $fileTime, $delIfFail ) );
 		};
 
 	$cbs -> GetLocalFileSize =

@@ -190,17 +190,18 @@ function _SettingsPage()
 	}
 
 	Plugin::CmnScripts( array( 'Cmn', 'Gen', 'Ui', 'Net', 'AdminUi' ) );
-	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.31.10' );
+	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.32' );
 	Plugin::Loc_ScriptLoad( Plugin::ScriptId( 'Admin' ) );
 	wp_enqueue_script( Plugin::ScriptId( 'Admin' ) );
 
 	Plugin::DisplayAdminFooterRateItContent();
+	Plugin::UpdateForcedRmtCfg();
 
 	$adminMsModes = Wp::GetMultisiteAdminModes();
 
 	$isPaidLockedContent = false;
 
-	$rmtCfg = PluginRmtCfg::Get( 2 );
+	$rmtCfg = PluginRmtCfg::Get();
 	$sett = Plugin::SettGet();
 	$dtCurLoc = new \DateTime( 'now', DateTimeZone::FromOffset( Wp::GetGmtOffset() ) );
 
@@ -895,14 +896,32 @@ function _SettingsPage_Revalidate( $callbacks_args, $box )
 							{
 								$o .= ( Ui::TagOpen( 'td' ) );
 								{
+									$fldId_h_c = 'contPr/quotaGlob/h/c';
+									$fldId_d_c = 'contPr/quotaGlob/d/c';
+									$fldId_m_c = 'contPr/quotaGlob/m/c';
+									$o .= ( Ui::Tag( 'label', vsprintf( esc_html_x( 'LocalProcCpuTimeQuota_%1$s%2$s%3$s', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ), array_merge( array(
+										Ui::NumberBox( 'seraph_accel/' . $fldId_h_c, Gen::GetArrField( $sett, $fldId_h_c, 0, '/' ), array( 'class' => 'inline', 'min' => 0, 'placeholder' => '0', 'style' => array( 'width' => '6em' ) ), true ),
+										Ui::NumberBox( 'seraph_accel/' . $fldId_d_c, Gen::GetArrField( $sett, $fldId_d_c, 0, '/' ), array( 'class' => 'inline', 'min' => 0, 'placeholder' => '0', 'style' => array( 'width' => '7em' ) ), true ),
+										Ui::NumberBox( 'seraph_accel/' . $fldId_m_c, Gen::GetArrField( $sett, $fldId_m_c, 0, '/' ), array( 'class' => 'inline', 'min' => 0, 'placeholder' => '0', 'style' => array( 'width' => '8em' ) ), true ),
+									) ) ) ) );
+								}
+								$o .= ( Ui::TagClose( 'td' ) );
+							}
+							$o .= ( Ui::TagClose( 'tr' ) );
+
+							$o .= ( Ui::TagOpen( 'tr', array( 'style' => array( 'display' => 'none' ) ) ) );
+							{
+								$o .= ( Ui::TagOpen( 'td' ) );
+								{
 									$fldId = 'cache/procEngn';
 									$o .= ( Ui::Label( sprintf( esc_html_x( 'ProcEngine_%1$s', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
 										Ui::ComboBox(
 											'seraph_accel/' . $fldId,
 											array(
-												1										=> esc_html_x( 'ProcEngineLocal', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
-												2 | 1		=> esc_html_x( 'ProcEngineRemoteLocal', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
-												2										=> esc_html_x( 'ProcEngineRemote', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
+												1															=> esc_html_x( 'ProcEngineLocal', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
+												2 | 1							=> esc_html_x( 'ProcEngineRemoteLocal', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
+												2															=> esc_html_x( 'ProcEngineRemote', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
+												1 | 4		=> esc_html_x( 'ProcEngineRemoteIfLocalLimitReached', 'admin.Settings_Cache_Revalidate', 'seraphinite-accelerator' ),
 											),
 											Gen::GetArrField( $sett, $fldId, 1, '/' ), true, array( 'class' => array( 'inline' ) ) )
 									) ) );
@@ -6338,6 +6357,10 @@ function _OnSaveSettings( $args )
 		{ $fldId = 'cache/procPauseInt';					Gen::SetArrField( $sett, $fldId, @floatval( $args[ 'seraph_accel/' . $fldId ] ), '/' ); }
 		{ $fldId = 'cache/forceAdvCache';					Gen::SetArrField( $sett, $fldId, isset( $args[ 'seraph_accel/' . $fldId ] ), '/' ); }
 		{ $fldId = 'cache/opAgentPostpone';					Gen::SetArrField( $sett, $fldId, isset( $args[ 'seraph_accel/' . $fldId ] ), '/' ); }
+
+		{ $fldId = 'contPr/quotaGlob/h/c';		Gen::SetArrField( $sett, $fldId, @intval( $args[ 'seraph_accel/' . $fldId ] ), '/' ); }
+		{ $fldId = 'contPr/quotaGlob/d/c';		Gen::SetArrField( $sett, $fldId, @intval( $args[ 'seraph_accel/' . $fldId ] ), '/' ); }
+		{ $fldId = 'contPr/quotaGlob/m/c';		Gen::SetArrField( $sett, $fldId, @intval( $args[ 'seraph_accel/' . $fldId ] ), '/' ); }
 
 		{ $fldId = 'cache/cntLen';							Gen::SetArrField( $sett, $fldId, isset( $args[ 'seraph_accel/' . $fldId ] ), '/' ); }
 		{

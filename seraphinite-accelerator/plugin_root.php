@@ -5,12 +5,12 @@ Plugin URI: http://wordpress.org/plugins/seraphinite-accelerator
 Description: Turns on site high speed to be attractive for people and search engines.
 Text Domain: seraphinite-accelerator
 Domain Path: /languages
-Version: 2.31.10
+Version: 2.32
 Author: Seraphinite Solutions
 Author URI: https://www.s-sols.com
 License: GPLv2 or later (if another license is not provided)
 Requires PHP: 7.2
-Requires at least: 4.5
+Requires at least: 4.6
 */
 
 

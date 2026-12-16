@@ -68,13 +68,13 @@ function SelfDiag_DetectStateAnd3rdPartySettConflicts( $cb, $ext = false )
 		if( ( in_array( 'br', Gen::GetArrField( $sett, 'cache/encs', array(), '/' ) ) || in_array( 'brotli', Gen::GetArrField( $sett, 'cache/dataCompr', array(), '/' ) ) ) && @version_compare( @phpversion( 'brotli' ), '0.1.0' ) === -1 )
 			call_user_func_array( $cb, array( Ui::MsgErr, sprintf( Wp::safe_html_x( 'PhpBrotliNotActive_%1$s%2$s', 'admin.Notice', 'seraphinite-accelerator' ), 'BROTLI', '0.1.0' ) ) );
 
-		$aLocksInfo = array( array( 'pl', GetCacheDir() ), array( 'dl', GetCacheDir() ) );
+		$aLocksInfo = array( array( 'pl', GetCacheDir(), 1 ), array( 'dl', GetCacheDir(), 2 ) );
 		foreach( GetSiteIds() as $siteId )
-			$aLocksInfo[] = array( 'l', GetCacheDir() . '/q/' . $siteId );
+			$aLocksInfo[] = array( 'l', GetCacheDir() . '/q/' . $siteId, 5 );
 		foreach( $aLocksInfo as $d )
 		{
 			$lock = new Lock( $d[ 0 ], $d[ 1 ] );
-			if( $lock -> Acquire() )
+			if( $lock -> Acquire( $d[ 2 ] ) )
 			{
 				$lock -> Release();
 				unset( $lock );
@@ -85,6 +85,8 @@ function SelfDiag_DetectStateAnd3rdPartySettConflicts( $cb, $ext = false )
 			unset( $lock );
 			break;
 		}
+
+		unset( $aLocksInfo );
 
 	}
 

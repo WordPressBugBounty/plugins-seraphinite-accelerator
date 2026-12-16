@@ -42,7 +42,7 @@ function RunOpt( $op = 0, $push = true )
 
 function _AddMenus( $accepted = false )
 {
-	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent', Plugin::FileUri( 'icon.png?v=2.31.10', __FILE__ ) );
+	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent', Plugin::FileUri( 'icon.png?v=2.32', __FILE__ ) );
 	add_submenu_page( 'seraph_accel_manage', esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), 'manage_options', 'seraph_accel_manage',	$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent' );
 	add_submenu_page( 'seraph_accel_manage', Wp::GetLocString( 'Settings' ), Wp::GetLocString( 'Settings' ), 'manage_options', 'seraph_accel_settings',										$accepted ? 'seraph_accel\\_SettingsPage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent' );
 }
@@ -834,8 +834,11 @@ function _CheckUpdatePostProcessAdd( $aPostUpdated )
 	$dirQueue = GetCacheDir() . '/upq/' . GetSiteId();
 
 	$lock = new Lock( 'l', $dirQueue );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 5 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 		return;
+	}
 
 	$a = new ArrayOnFiles( $dirQueue . '/*.dat.gz' );
 	$a -> setItems( $aPostUpdated, 'seraph_accel\\_CheckUpdatePostProcessAdd_Merge' );
@@ -878,8 +881,11 @@ function _CheckUpdatePostProcessRtn( $full = true )
 			$ctx -> dirFileValues = PluginFileValues::GetDirVar( $siteId );
 
 			$lock = new Lock( 'l', $dirQueue );
-			if( !$lock -> Acquire() )
+			if( !$lock -> Acquire( 5 ) )
+			{
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 				continue;
+			}
 
 			$a = new ArrayOnFiles( $dirQueue . '/*.dat.gz' );
 			$aPostUpdated = $a -> splice( 0, 10 );
@@ -945,8 +951,11 @@ function OnAsyncTask_CheckUpdatePostProcessAdd( $args )
 	$dirQueue = GetCacheDir() . '/uppq/' . GetSiteId();
 
 	$lock = new Lock( 'l', $dirQueue );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 5 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 		return;
+	}
 
 	$a = new ArrayOnFiles( $dirQueue . '/*.dat.gz' );
 	$a -> setItems( $aPostUpdated, 'seraph_accel\\_CheckUpdatePostProcessAdd_Merge' );
@@ -965,8 +974,11 @@ function OnAsyncTask_CheckUpdatePostProcessAddPostponed( $args )
 	$dirQueue = GetCacheDir() . '/uppq/' . GetSiteId();
 
 	$lock = new Lock( 'l', $dirQueue );
-	if( !$lock -> Acquire() )
+	if( !$lock -> Acquire( 5 ) )
+	{
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 		return;
+	}
 
 	$a = new ArrayOnFiles( $dirQueue . '/*.dat.gz' );
 	$aPostUpdated = $a -> splice();
@@ -1189,7 +1201,7 @@ function _UpdateGeoDb_MmIP2C( $dirTmp, $lock, $apiKey )
 	if( !is_string( $data ) )
 		return;
 
-	Gen::FileWriteTmpAndReplace( $lock, GetCacheDir() . '/db/mm/ip2c.mmdb', $data );
+	Gen::FileWriteTmpAndReplace( array( $lock, 5 ), GetCacheDir() . '/db/mm/ip2c.mmdb', $data );
 }
 
 function _UpdateGeoDb_MmC2IP( $dirTmp, $lock, $apiKey )
@@ -1270,7 +1282,7 @@ function _UpdateGeoDb_MmC2IP( $dirTmp, $lock, $apiKey )
 
 	ksort( $aRegionsIp );
 
-	Gen::FileWriteTmpAndReplace( $lock, GetCacheDir() . '/db/mm/c2ip-v1.dat', @serialize( $aRegionsIp ) );
+	Gen::FileWriteTmpAndReplace( array( $lock, 5 ), GetCacheDir() . '/db/mm/c2ip-v1.dat', @serialize( $aRegionsIp ) );
 }
 
 function _OnUpdateGeoDb_Mm_Start()
@@ -1314,7 +1326,7 @@ function _OnUpdateGeoDb_Mm_Finish()
 function _ManagePage()
 {
 	Plugin::CmnScripts( array( 'Cmn', 'Gen', 'Ui', 'Net', 'AdminUi' ) );
-	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.31.10' );
+	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.32' );
 	Plugin::Loc_ScriptLoad( Plugin::ScriptId( 'Admin' ) );
 	wp_enqueue_script( Plugin::ScriptId( 'Admin' ) );
 
@@ -1325,6 +1337,7 @@ function _ManagePage()
 	$isPaidLockedContent = false;
 
 	$rmtCfg = PluginRmtCfg::Get();
+	$settGlob = Plugin::SettGetGlobal();
 	$sett = Plugin::SettGet();
 	$siteId = GetSiteId();
 
@@ -1379,6 +1392,12 @@ function _ManagePage()
 								echo( Ui::Spinner( false, array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'display' => 'none' ) ) ) );
 							}
 							echo( Ui::TagClose( 'p' ) );
+						}
+						echo( Ui::SettBlock_Item_End() );
+
+						echo( Ui::SettBlock_Item_Begin( esc_html_x( 'StatCpuLbl', 'admin.Manage_Status', 'seraphinite-accelerator' ), array( 'style' => array( 'display' => Stat_IsProcQuotaEnabled( $settGlob ) ? null : 'none' ) ) ) );
+						{
+							echo( Ui::Label( $info[ 'cont' ][ 'statCpu' ], false, array( 'data-id-cont' => 'statCpu' ) ) );
 						}
 						echo( Ui::SettBlock_Item_End() );
 
@@ -1444,9 +1463,9 @@ function _ManagePage()
 					);
 
 					$aScope[ 'uri:@home' ] = Wp::GetLocString( array( 'Front Page', 'page label' ) );
-					foreach( get_post_types( array(), 'objects' ) as $postType )
-						if( is_post_type_viewable( $postType ) && Gen::GetArrField( $postType, array( 'show_in_nav_menus' ) ) )
-							$aScope[ 'uri:@posts@' . $postType -> name ] = Gen::GetArrField( $postType, array( 'labels', 'all_items' ), '' );
+
+					foreach( Wp::GetViewablePostTypes() as $postType )
+						$aScope[ 'uri:@posts@' . $postType -> name ] = Gen::GetArrField( $postType, array( 'labels', 'all_items' ), '' );
 
 					$aScope[ 'uri:@termsOfClass@categories' ] = esc_html_x( 'Item_AllCats', 'admin.Manage_Operate_Clear', 'seraphinite-accelerator' );
 					$aScope[ 'uri:@termsOfClass@tags' ] = esc_html_x( 'Item_AllTags', 'admin.Manage_Operate_Clear', 'seraphinite-accelerator' );
@@ -1563,7 +1582,7 @@ function GetHostingBannerContent()
 {
 	$rmtCfg = PluginRmtCfg::Get();
 
-	$urlLogoImg = add_query_arg( array( 'v' => '2.31.10' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
+	$urlLogoImg = add_query_arg( array( 'v' => '2.32' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
 	$urlMoreInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlHostingInfo' );
 
 	$res = '';
@@ -1848,7 +1867,7 @@ function GetStatusData( $siteId )
 			$dirQueue = GetCacheDir() . '/' . $dirQueue . '/' . $siteId;
 
 			$lock = new Lock( 'l', $dirQueue );
-			if( $lock -> Acquire() )
+			if( $lock -> Acquire( 5 ) )
 			{
 				$a = new ArrayOnFiles( $dirQueue . '/*.dat.gz' );
 				$nPost += $a -> count();
@@ -1856,6 +1875,8 @@ function GetStatusData( $siteId )
 
 				$lock -> Release();
 			}
+			else
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			unset( $lock );
 		}
 
@@ -1876,6 +1897,11 @@ function GetStatusData( $siteId )
 
 		$tmNextRun = Plugin::AsyncTaskGetTime( 'CacheClearPeriodically', null, true );
 		$info[ 'cont' ][ 'cleanUp' ] = $isRunning ? Wp::SanitizeHtml( _x( 'CleanUpRunningDscr', 'admin.Manage_Status', 'seraphinite-accelerator' ) ) : sprintf( Wp::SanitizeHtml( _x( 'CleanUpDscr_%1$s', 'admin.Manage_Status', 'seraphinite-accelerator' ) ), $tmNextRun ? date_i18n( DateTime::RFC2822, $tmNextRun + $dtCurLoc -> getOffset() ) : Wp::GetLocString( 'None' ) );
+	}
+
+	{
+		$aStatPeriod = Stat_Get( $siteId );
+		$info[ 'cont' ][ 'statCpu' ] = sprintf( Wp::SanitizeHtml( _x( 'StatCpu_%1$s%2$s%3$s', 'admin.Manage_Status', 'seraphinite-accelerator' ) ), sprintf( '%.2F', ($aStatPeriod[ 'h' ][ 'c' ]??0.0) ), sprintf( '%.2F', ($aStatPeriod[ 'd' ][ 'c' ]??0.0) ), sprintf( '%.2F', ($aStatPeriod[ 'm' ][ 'c' ]??0.0) ) );
 	}
 
 	{
@@ -2015,8 +2041,11 @@ function PostUpdCancelEx( $siteId )
 		$dirQueue = GetCacheDir() . '/' . $dirQueue . '/' . $siteId;
 
 		$lock = new Lock( 'l', $dirQueue );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 5 ) )
+		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
 			return( Gen::E_FAIL );
+		}
 
 		$a = new ArrayOnFiles( $dirQueue . '/*.dat.gz' );
 		$nPost = $a -> clear();
@@ -2458,6 +2487,10 @@ function GetQueueItem_Done_Attrs( $data )
 				$error = esc_html_x( 'EngineRemoteQuotaReached', 'admin.Manage_Queue', 'seraphinite-accelerator' );
 			else
 				$error = esc_html_x( 'EngineRemoteBusy', 'admin.Manage_Queue', 'seraphinite-accelerator' );
+		}
+		else if( $error == 'procQuotaReached' )
+		{
+			$error = esc_html_x( 'ProcQuotaReached', 'admin.Manage_Queue', 'seraphinite-accelerator' );
 		}
 
 		if( ( $pos = strpos( $error, ":" ) ) !== false )

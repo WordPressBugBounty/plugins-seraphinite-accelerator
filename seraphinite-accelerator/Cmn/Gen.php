@@ -946,7 +946,7 @@ class Gen
 
 		while( $wait )
 		{
-			usleep( 250 * 1000 );
+			usleep( ( int )( 0.250 * 1000 * 1000 ) );
 
 			if( @flock( $h, LOCK_NB | $mode ) )
 				return( Gen::S_OK );
@@ -1173,8 +1173,17 @@ class Gen
 			return( false );
 		}
 
+		$lockTimeout = 60;
 		if( $lock )
+		{
+			if( is_array( $lock ) )
+			{
+				$lockTimeout = $lock[ 1 ];
+				$lock = $lock[ 0 ];
+			}
+
 			$fileTmp = $file . '.tmp';
+		}
 		else
 		{
 			$fileTmp = tempnam( $dir, '' );
@@ -1185,7 +1194,7 @@ class Gen
 			}
 		}
 
-		if( ( $lr = $lock ? $lock -> Acquire() : null ) !== false )
+		if( ( $lr = $lock ? $lock -> Acquire( $lockTimeout ) : null ) !== false )
 		{
 			if( @file_put_contents( $fileTmp, $data ) !== false )
 			{
@@ -3025,6 +3034,9 @@ class ArrayOnFiles implements \Iterator, \ArrayAccess, \Countable
 
 				if( isset( $chunk -> a[ $key ] ) )
 				{
+					if( $cbMerge === 'noSetIfExists' )
+						return( null );
+
 					if( !$this -> options[ 'cbSort' ] || call_user_func( $this -> options[ 'cbSort' ], $chunk -> a[ $key ], $value ) === 0 )
 					{
 						if( $cbMerge )
@@ -4103,7 +4115,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.31.10';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.32';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 
@@ -5399,7 +5411,12 @@ class Wp
 	{
 		if( gettype( $data ) != 'string' )
 			return( '' );
-		return( html_entity_decode( str_replace( array( '<style>', '</style>' ), array( '', '' ), wp_kses_post( '<style>' . htmlspecialchars( $data ) . '</style>' ) ) ) );
+
+		$css = wp_strip_all_tags( $data );
+
+		$data = preg_replace( '@(expression|javascript|vbscript|behavior)\\s*:@i', '', $data );
+
+		return( $data );
 	}
 
 	static function SanitizeXPath( $query )
@@ -7144,6 +7161,11 @@ class Wp
 			require_once( ABSPATH . 'wp-admin/includes/file.php' );
 
 		return( get_home_path() );
+	}
+
+	static function GetViewablePostTypes()
+	{
+		return( array_filter( get_post_types( array(), 'objects' ), function( $postType ) { return( is_post_type_viewable( $postType ) && $postType -> public && !$postType -> exclude_from_search && $postType -> name !== 'attachment' ); } ) );
 	}
 
 	static function GetTermLink( $term, $taxonomy = '' )

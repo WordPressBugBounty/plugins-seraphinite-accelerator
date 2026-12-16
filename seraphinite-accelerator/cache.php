@@ -471,8 +471,11 @@ function _Process( $sites )
 	if( !$bSkipCacheContentStart && ( !$dscFileTm || ( $timeoutCln > 0 && $dscFileTmAge > $timeoutCln && ( $dscFileTm >= 60 ) ) || ( $timeout > 0 ? ( $dscFileTmAge > $timeout ) : ( $dscFileTm < 60 ) ) || ( $tmCur > $sessExpiration ) || ( $seraph_accel_g_ctxCache -> isUserSess && $httpCacheControl == 'no-cache' && Gen::GetArrField( $settCache, array( 'ctxCliRefresh' ), false ) ) ) )
 	{
 		$lock = new Lock( 'dl', $cacheRootPath );
-		if( !$lock -> Acquire() )
+		if( !$lock -> Acquire( 2 ) )
+		{
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
 			return( Gen::E_FAIL );
+		}
 
 		$dscFileTm = Gen::FileMTime( $seraph_accel_g_dscFile );
 
@@ -480,6 +483,8 @@ function _Process( $sites )
 		{
 			if( $seraph_accel_g_prepPrms === null && !($settCache[ 'updByInit' ]??null) && ( !$seraph_accel_g_ctxCache -> isUserSess || !$seraph_accel_g_ctxCache -> cacheCtx ) )
 			{
+				$lock -> Release();
+
 				$seraph_accel_g_cacheSkipData = array( 'skipped', array( 'reason' => 'initial' ) );
 				return( Gen::S_FALSE );
 			}
@@ -609,8 +614,11 @@ function _Process( $sites )
 		if( $reasonOutputErr )
 		{
 			$lock = new Lock( 'dl', $cacheRootPath );
-			if( !$lock -> Acquire() )
+			if( !$lock -> Acquire( 2 ) )
+			{
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
 				return( Gen::E_FAIL );
+			}
 
 			@touch( $seraph_accel_g_dscFile, 0 );
 

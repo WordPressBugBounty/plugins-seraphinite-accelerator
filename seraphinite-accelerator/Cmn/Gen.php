@@ -2392,7 +2392,7 @@ class Gen
 		$v = getrusage();
 		if( !is_array( $v ) )
 			return( 0.0 );
-		return( ( float )$v[ 'ru_utime.tv_sec' ] + $v[ 'ru_utime.tv_usec' ] / ( 1000 * 1000 ) );
+		return( ( float )$v[ 'ru_utime.tv_sec' ] + $v[ 'ru_utime.tv_usec' ] / ( 1000 * 1000 ) + ( float )$v[ 'ru_stime.tv_sec' ] + $v[ 'ru_stime.tv_usec' ] / ( 1000 * 1000 ) );
 	}
 
 	static function GetExtProcCpuTime( $tmAdd = 0.0 )
@@ -4115,7 +4115,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.32';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.32.1';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 

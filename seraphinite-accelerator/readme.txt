@@ -5,7 +5,7 @@ Tags: optimize,pagespeed,performance,speed up,cache
 Requires PHP: 7.2
 Requires at least: 4.6
 Tested up to: 7.2
-Stable tag: 2.32
+Stable tag: 2.32.1
 License: GPLv2 or later (if another license is not provided)
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Privacy policy: https://www.s-sols.com/privacy-policy
@@ -163,6 +163,16 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 17. Settings - Advanced.
 
 == Changelog ==
+
+= 2.32.1 =
+
+Improvements:
+
+* HTML parsing: normalizing of 'html', 'head', 'body' tags.
+
+Fixes:
+
+* Background images adaptation: broken execution on frontend if 'background-size' dimension is not as backgrounds set.
 
 = 2.32 =
 

@@ -590,7 +590,7 @@ class Ui
 			$res .= Ui::InputBox( 'hidden', $id, self::_maskEncode( @rawurlencode( $value ) ), null, $addNames );
 		}
 
-		$res .= self::Tag( 'textarea', ( string )$value, $attrs );
+		$res .= self::Tag( 'textarea', Ui::EscHtml( ( string )$value ), $attrs );
 
 		if( $masked )
 			$res .= self::TagClose( 'span' );
@@ -1289,7 +1289,7 @@ class Ui
 	const MsgOptDismissible			= 0x00000001;
 	const MsgOptFade				= 0x00000002;
 
-	static function BannerMsg( $severity, $text, $opts = 0, $attrs = NULL )
+	static function BannerMsg( $severity, $text, $opts = 0, $attrs = null )
 	{
 		if( empty( $text ) )
 			return( '' );

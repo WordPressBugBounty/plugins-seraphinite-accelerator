@@ -1167,7 +1167,7 @@ function OnOptRead_Sett( $sett, $verFrom )
 			foreach( Gen::GetArrField( $sett, array( 'cache', '_vPth' ), array() ) as $v )
 				if( strpos( ( string )($v[ 'r' ]??null), 'wph-throw-' ) === false )
 					$a[] = $v;
-			Gen::SetArrField( $sett, array( 'cache', '_vPth' ), base64_encode( serialize( $a ) ) );
+			Gen::SetArrField( $sett, array( 'cache', '_vPth' ), base64_encode( Gen::Serialize( $a ) ) );
 		}
 	}
 
@@ -3239,7 +3239,7 @@ function CacheCwEx( $settCache, $dataPath, $composite, $content, $type, $oiCfn )
 		$lock = new Lock( 'dtl', dirname( $dataPath ) );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 
 			$writeOk = false;
 			Gen::LastErrDsc_Set( $lock -> GetErrDescr() );
@@ -3347,7 +3347,7 @@ function CacheCcEx( $dataPath, $type, $oiCfn )
 	$lock = new Lock( 'dtl', dirname( $dataPath ) );
 	if( !$lock -> Acquire( 5 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		Gen::LastErrDsc_Set( $lock -> GetErrDescr() );
 		return( null );
 	}
@@ -3430,7 +3430,7 @@ function CacheReadDsc( $filePath )
 {
 	if( !@file_exists( $filePath ) )
 		return( false );
-	return( @unserialize( @file_get_contents( $filePath ) ) );
+	return( Gen::UnserializeEx( @file_get_contents( $filePath ) ) );
 }
 
 function CacheDscUpdate( $lock, $settCache, $content, $deps, $subParts, $dataPath, $tmp = false, $tmpCont = null, $origContHash = null, $learnId = null )
@@ -3457,7 +3457,7 @@ function CacheDscUpdate( $lock, $settCache, $content, $deps, $subParts, $dataPat
 
 	if( !$lock -> Acquire( 2 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return( null );
 	}
 
@@ -3480,7 +3480,7 @@ function CacheDscUpdate( $lock, $settCache, $content, $deps, $subParts, $dataPat
 
 		$dscFileNew = $seraph_accel_g_dscFile . '.new';
 
-		if( @file_put_contents( $dscFileNew, @serialize( $dsc ) ) === false )
+		if( @file_put_contents( $dscFileNew, Gen::Serialize( $dsc ) ) === false )
 		{
 			Gen::LastErrDsc_Set( LocId::Pack( 'FileWriteErr_%1$s', 'Common', array( $dscFileNew ) ) );
 			$writeOk = false;
@@ -3666,7 +3666,7 @@ function Tof_GetFileDataCb( $cbGet, $dir, $id, $ver = null, $compressed = false,
 	$data = $cbGet( $dir, $id );
 	if( $compressed )
 		$data = @gzdecode( $data );
-	$data = @unserialize( $data );
+	$data = Gen::UnserializeEx( $data );
 
 	if( !is_array( $data ) )
 		$data = array();
@@ -3701,7 +3701,7 @@ function Tof_SetFileDataCb( $cbSet, $dir, $id, $data, $ver = null, $compressed =
 	if( $ver )
 		$data[ 'v' ] = $ver;
 
-	$data = @serialize( $data );
+	$data = Gen::Serialize( $data );
 	$overwrite = true;
 
 	if( $oiCi !== null )
@@ -4513,7 +4513,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.1 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -4572,7 +4572,7 @@ function Queue_IsPriorFirst( $siteId, $priority )
 	$lock = new Lock( 'l', $dirQueue );
 	if( !$lock -> Acquire( 5 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return( false );
 	}
 
@@ -4615,7 +4615,7 @@ function OnAsyncTask_QueueProcessItems( $args )
 
 	foreach( glob( GetCacheDir() . '/qt/*.dat' ) as $fileTempQueue )
 	{
-		$data = @unserialize( @file_get_contents( $fileTempQueue ) );
+		$data = Gen::UnserializeEx( @file_get_contents( $fileTempQueue ) );
 		@unlink( $fileTempQueue );
 
 		if( $data )
@@ -4635,7 +4635,7 @@ function OnAsyncTask_QueueProcessItems( $args )
 		$lock = new Lock( 'l', $dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			continue;
 		}
 
@@ -4851,7 +4851,7 @@ function OnAsyncTask_QueueProcessItems( $args )
 		$lock = new Lock( 'l', $dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			continue;
 		}
 
@@ -4963,7 +4963,7 @@ function OnAsyncTask_QueueProcessItems( $args )
 					unset( $aInitial, $aDone );
 				}
 				else
-					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 				unset( $lock );
 
 				continue;
@@ -5078,7 +5078,7 @@ function ProcessCtlData_IsAborted( $fileCtl )
 	$lock = new Lock( 'pl', GetCacheDir() );
 	if( !$lock -> Acquire( 1 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return;
 	}
 
@@ -5096,7 +5096,7 @@ function ProcessCtlData_Init( $fileCtlDir, $data )
 	if( !$fileCtl )
 		return( null );
 
-	if( !@file_put_contents( $fileCtl . '.dat', @serialize( $data ) ) )
+	if( !@file_put_contents( $fileCtl . '.dat', Gen::Serialize( $data ) ) )
 	{
 		@unlink( $fileCtl );
 		return( null );
@@ -5110,7 +5110,7 @@ function ProcessCtlData_Del( $fileCtl )
 	$lock = new Lock( 'pl', GetCacheDir() );
 	if( !$lock -> Acquire( 1 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return;
 	}
 
@@ -5152,7 +5152,7 @@ function ProcessCtlData_Get( $fileCtl, &$isLive = null )
 	$lock = new Lock( 'pl', GetCacheDir() );
 	if( !$lock -> Acquire( 1 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return( Gen::E_FAIL );
 	}
 
@@ -5171,7 +5171,7 @@ function ProcessCtlData_Get( $fileCtl, &$isLive = null )
 		$isLive = true;
 
 	$data = @file_get_contents( $fileCtl . '.dat' );
-	$data = is_string( $data ) ? @unserialize( $data ) : null;
+	$data = is_string( $data ) ? Gen::UnserializeEx( $data ) : null;
 	$lock -> Release();
 	return( $data );
 }
@@ -5184,7 +5184,7 @@ function ProcessCtlData_Update( $fileCtl, $data, $clearPrev = false, $lifeCtlOpe
 	$lock = new Lock( 'pl', GetCacheDir() );
 	if( !$lock -> Acquire( 1 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 1 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return( false );
 	}
 
@@ -5214,9 +5214,9 @@ function ProcessCtlData_Update( $fileCtl, $data, $clearPrev = false, $lifeCtlOpe
 	if( !$dataPrev || $clearPrev )
 		$dataPrev = array();
 	else
-		$dataPrev = @unserialize( $dataPrev );
+		$dataPrev = Gen::UnserializeEx( $dataPrev );
 
-	$res = Gen::FileWriteTmpAndReplace( $lock, $fileCtl . '.dat', @serialize( array_merge( $dataPrev, $data ) ) ) !== false;
+	$res = Gen::FileWriteTmpAndReplace( $lock, $fileCtl . '.dat', Gen::Serialize( array_merge( $dataPrev, $data ) ) ) !== false;
 	$lock -> Release();
 
 	return( $res );
@@ -5490,7 +5490,7 @@ class ProcessQueueItemCtx
 				$lock = new Lock( 'l', $this -> dirQueue );
 				if( !$lock -> Acquire( 5 ) )
 				{
-					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 					return;
 				}
 
@@ -5522,7 +5522,7 @@ class ProcessQueueItemCtx
 				$lock = new Lock( 'l', $this -> dirQueue );
 				if( !$lock -> Acquire( 5 ) )
 				{
-					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+					LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 					return;
 				}
 
@@ -5618,7 +5618,7 @@ function OnAsyncTask_CacheProcessItem( $args )
 		$lock = new Lock( 'l', $ctx -> dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			return;
 		}
 
@@ -5664,7 +5664,7 @@ function OnAsyncTask_CacheProcessItem( $args )
 			$lock -> Release();
 		}
 		else
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		unset( $aInitial, $aDone, $lock );
 
 		return;
@@ -5680,7 +5680,7 @@ function OnAsyncTask_CacheProcessItem( $args )
 		$lock = new Lock( 'l', $ctx -> dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			return;
 		}
 
@@ -5816,7 +5816,7 @@ function CacheInitQueueTable( $force = false )
 								$lock -> Release();
 							}
 							else
-								LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+								LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 							unset( $lock );
 						}
 
@@ -5922,7 +5922,7 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 				$lock -> Release();
 			}
 			else
-				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 
 			unset( $aInitial, $lock );
 		}
@@ -5946,7 +5946,7 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 		$lock = new Lock( 'l', $dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			return( false );
 		}
 
@@ -6027,7 +6027,7 @@ function CachePostSkippedPageEx( $skipStatus, $method , $url, $siteId, $priority
 		$lock = new Lock( 'l', $dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			return( false );
 		}
 
@@ -6049,7 +6049,7 @@ function QueueItem_SetSelfLearn( $id, $siteId, $lrnId )
 	$lock = new Lock( 'l', $dirQueue );
 	if( !$lock -> Acquire( 5 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return( false );
 	}
 
@@ -6098,7 +6098,7 @@ function CachePostPrepareObjEx( $type, $addr, $siteId, $priority, $data = array(
 		$lock = new Lock( 'l', $dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			return( false );
 		}
 
@@ -6130,7 +6130,7 @@ function CacheQueueDelete( $siteId )
 		$lock = new Lock( 'l', $dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			$res = false;
 			continue;
 		}
@@ -6197,7 +6197,7 @@ function ExtContents_Local_CacheGet( $siteCacheDir, $extCacheId )
 		$lock -> Release();
 	}
 	else
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 
 	return( array( $file, $cont ) );
 }
@@ -6210,7 +6210,7 @@ function ExtContents_Local_CacheSet( $siteCacheDir, $extCacheId, $fileType, $con
 
 	if( !$lock -> Acquire( 2 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return;
 	}
 
@@ -6290,7 +6290,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.1';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6532,7 +6532,7 @@ function VirtUriPath2Real( $path, array $aVPth )
 
 function GetVirtUriPathsFromSett( $sett )
 {
-	return( Gen::GetArrField( unserialize( ( string )base64_decode( Gen::GetArrField( $sett, array( 'cache', '_vPth' ), '' ) ) ), array( '' ), array() ) );
+	return( Gen::GetArrField( Gen::UnserializeEx( ( string )base64_decode( Gen::GetArrField( $sett, array( 'cache', '_vPth' ), '' ) ) ), array( '' ), array() ) );
 }
 
 function LastWarnDscs_Add( $txt )
@@ -6584,10 +6584,10 @@ function GetRegion2IPMap()
 		$lock -> Release();
 	}
 	else
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 	unset( $lock );
 
-	$aRegionsIp = @unserialize( $data );
+	$aRegionsIp = Gen::UnserializeEx( $data );
 	return( is_array( $aRegionsIp ) ? $aRegionsIp : array() );
 }
 
@@ -6812,7 +6812,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.1');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 
@@ -6914,7 +6914,7 @@ function StatAdd( $siteId, $aStatAdd )
 
 	if( !$lock -> Acquire( 3 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return( Gen::E_FAIL );
 	}
 
@@ -6981,7 +6981,7 @@ function Stat_IsProcQuotaReached( $settGlobal )
 
 		if( !$lock -> Acquire( 3 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			continue;
 		}
 
@@ -7053,7 +7053,7 @@ function Stat_Get( $siteId = null )
 
 		if( !$lock -> Acquire( 3 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 3 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			continue;
 		}
 
@@ -7153,7 +7153,7 @@ function BatCache_Clear( $url = null )
 				if( $kv3 )
 					$keys[ 'extra' ][ $kv3[ 0 ] ] = $kv3[ 1 ];
 
-				wp_cache_delete( md5( serialize( $keys ) ), $batcache -> group );
+				wp_cache_delete( md5( Gen::Serialize( $keys ) ), $batcache -> group );
 
 				if( $kv3 )
 					unset( $keys[ 'extra' ][ $kv3[ 0 ] ] );

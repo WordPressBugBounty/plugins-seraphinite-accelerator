@@ -321,11 +321,16 @@ class Gen
 		return( @serialize( $v ) );
 	}
 
-	static function Unserialize( $data, $defVal = null, &$bOk = null )
+	static function UnserializeEx( $data, $allowedClasses = false )
+	{
+		return( @unserialize( $data, array( 'allowed_classes' => $allowedClasses ) ) );
+	}
+
+	static function Unserialize( $data, $defVal = null, $allowedClasses = false, &$bOk = null )
 	{
 
-		$v = @unserialize( $data );
-		if( $v === false && $data !== @serialize( false ) )
+		$v = Gen::UnserializeEx( $data, $allowedClasses );
+		if( $v === false && $data !== Gen::Serialize( false ) )
 			return( $defVal );
 
 		$bOk = true;
@@ -2229,13 +2234,13 @@ class Gen
 
 	static function SliceExecTime( $procWorkInt, $procPauseInt, $abortCheckInt = 1, $cbIsAborted = null )
 	{
-		static $tmLastCoolingPause = 0.0;
-		static $tmLastCheck = 0.0;
-		static $resLastAbortCheck = false;
+		static $g_tmLastCoolingPause = 0.0;
+		static $g_tmLastCheck = 0.0;
+		static $g_resLastAbortCheck = false;
 
 		$tmCur = microtime( true );
 
-		if( ( float )$procWorkInt && ( float )$procPauseInt && ( $tmCur - $tmLastCoolingPause > ( float )$procWorkInt ) )
+		if( ( float )$procWorkInt && ( float )$procPauseInt && ( $tmCur - $g_tmLastCoolingPause > ( float )$procWorkInt ) )
 		{
 			$wait = ( float )$procPauseInt;
 			for( ;; )
@@ -2254,16 +2259,16 @@ class Gen
 			}
 
 			$tmCur = microtime( true );
-			$tmLastCoolingPause = $tmCur;
+			$g_tmLastCoolingPause = $tmCur;
 		}
 
-		if( $tmCur - $tmLastCheck < $abortCheckInt )
-			return( !$resLastAbortCheck );
+		if( $tmCur - $g_tmLastCheck < $abortCheckInt )
+			return( !$g_resLastAbortCheck );
 
-		$tmLastCheck = $tmCur;
-		if( !$resLastAbortCheck && $cbIsAborted )
-			$resLastAbortCheck = call_user_func( $cbIsAborted );
-		return( !$resLastAbortCheck );
+		$g_tmLastCheck = $tmCur;
+		if( !$g_resLastAbortCheck && $cbIsAborted )
+			$g_resLastAbortCheck = call_user_func( $cbIsAborted );
+		return( !$g_resLastAbortCheck );
 	}
 
 	static function GetNonce( $data, $key, $ttl = null, $time = null )
@@ -2513,7 +2518,7 @@ class Lock
 		if( $this -> h )
 			return( null );
 
-		$this -> hr = Gen::FileOpenWithMakeDir( $this -> h, $this -> file, 'c' );
+		$this -> hr = Gen::FileOpenWithMakeDir( $this -> h, $this -> file, 'c+' );
 		if( !$this -> h )
 			return( false );
 
@@ -2521,7 +2526,9 @@ class Lock
 		if( $this -> hr == Gen::S_OK )
 		{
 			$this -> mode |= 2;
-			return( true );
+
+			if( ftruncate( $this -> h, 0 ) && fwrite( $this -> h, ( string )@gzencode( json_encode( array( 'stack' => ( new \Exception() ) -> getTraceAsString() ) ), 1 ) ) )
+				return( true );
 		}
 
 		$this -> Release();
@@ -2550,6 +2557,13 @@ class Lock
 	function GetFileName()
 	{
 		return( $this -> file );
+	}
+
+	function GetAcquiredStack()
+	{
+
+		$data = @json_decode( ( string )@gzdecode( ( string )Gen::FileGetContents( $this -> file ) ), true );
+		return( ($data[ 'stack' ]??null) );
 	}
 
 	function GetErrDescr()
@@ -3241,7 +3255,7 @@ class ArrayOnFiles implements \Iterator, \ArrayAccess, \Countable
 			if( $this -> options[ 'compr' ] == 'gz' && is_string( $chunk -> a ) )
 				$chunk -> a = @gzdecode( $chunk -> a );
 			if( is_string( $chunk -> a ) )
-				$chunk -> a = @unserialize( $chunk -> a );
+				$chunk -> a = Gen::UnserializeEx( $chunk -> a );
 		}
 
 		if( !is_array( $chunk -> a ) )
@@ -3310,7 +3324,7 @@ class ArrayOnFiles implements \Iterator, \ArrayAccess, \Countable
 				$fileTmp = $this -> dir[ 0 ] . '_' . $this -> dir[ 1 ] . '.tmp';
 
 				{
-					$data = @serialize( $chunk -> a );
+					$data = Gen::Serialize( $chunk -> a );
 					if( $this -> options[ 'compr' ] == 'gz' )
 						$data = @gzencode( $data, $this -> options[ 'comprLev' ] );
 
@@ -4115,7 +4129,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.32.1';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.32.2';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 

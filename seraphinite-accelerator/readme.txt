@@ -5,7 +5,7 @@ Tags: optimize,pagespeed,performance,speed up,cache
 Requires PHP: 7.2
 Requires at least: 4.6
 Tested up to: 7.2
-Stable tag: 2.32.1
+Stable tag: 2.32.2
 License: GPLv2 or later (if another license is not provided)
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Privacy policy: https://www.s-sols.com/privacy-policy
@@ -163,6 +163,19 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 17. Settings - Advanced.
 
 == Changelog ==
+
+= 2.32.2 =
+
+Improvements:
+
+* Displaying accept EULA warning even if notices are blocked.
+* Images adaptation: storage of map moved to separate directory to increase speed of access.
+* Security: Disabling unserializing classes in storages.
+* Security: Protection of all admin API calls with 'nonce'.
+
+Fixes:
+
+* Security: Missing Authorization & CSRF while accepting EULA.
 
 = 2.32.1 =
 

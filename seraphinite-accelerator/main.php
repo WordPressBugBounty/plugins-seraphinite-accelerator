@@ -42,9 +42,14 @@ function RunOpt( $op = 0, $push = true )
 
 function _AddMenus( $accepted = false )
 {
-	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent', Plugin::FileUri( 'icon.png?v=2.32.1', __FILE__ ) );
-	add_submenu_page( 'seraph_accel_manage', esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), 'manage_options', 'seraph_accel_manage',	$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent' );
-	add_submenu_page( 'seraph_accel_manage', Wp::GetLocString( 'Settings' ), Wp::GetLocString( 'Settings' ), 'manage_options', 'seraph_accel_settings',										$accepted ? 'seraph_accel\\_SettingsPage' : 'seraph_accel\\Plugin::OutputNotAcceptedPageContent' );
+	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage', Plugin::FileUri( 'icon.png?v=2.32.2', __FILE__ ) );
+	add_submenu_page( 'seraph_accel_manage', esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), 'manage_options', 'seraph_accel_manage',	$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage' );
+	add_submenu_page( 'seraph_accel_manage', Wp::GetLocString( 'Settings' ), Wp::GetLocString( 'Settings' ), 'manage_options', 'seraph_accel_settings',										$accepted ? 'seraph_accel\\_SettingsPage' : function() { Plugin::OutputNotAcceptedPageContent( Plugin::GetSettingsTitle() ); } );
+}
+
+function OutputNotAcceptedPageContent_ManagePage()
+{
+	Plugin::OutputNotAcceptedPageContent( Plugin::GetSubjectTitle( esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ) ) );
 }
 
 function OnInitAdminModeNotAccepted()
@@ -118,7 +123,7 @@ function _OnAdminNotices()
 			echo( wp_kses( Ui::BannerMsg( Ui::MsgWarn,
 				Ui::Tag( 'strong', Plugin::GetPluginString( 'TitleFull' ) ) .
 				Ui::Tag( 'p', vsprintf( Wp::safe_html_x( 'SettChangedUpdateCache_%1$s%2$s', 'admin.Notice', 'seraphinite-accelerator' ), Ui::Link( array( '', '' ), menu_page_url( 'seraph_accel_manage', false ) . '#operate' ) ) ) .
-				Ui::TagOpen( 'input', array( 'type' => 'button', 'class' => 'button button-primary ctlSpaceAfter ctlVaMiddle', 'value' => esc_html( Wp::GetLocString( 'Dismiss' ) ), 'onclick' => 'var ctlMsg=jQuery(this).closest(".notice");jQuery(this).attr("disabled","");ctlMsg.find(".seraph_accel_spinner").show();jQuery.ajax({url:"' . Plugin::GetAdminApiUri( 'StateSet', array( 'settChangedUpdateCache' => '' ) ) . '",type:"POST",data:""}).always(function(res){seraph_accel.Ui.BannerMsgClose(ctlMsg);});return false;' ) ) .
+				Ui::TagOpen( 'input', array( 'type' => 'button', 'class' => 'button button-primary ctlSpaceAfter ctlVaMiddle', 'value' => esc_html( Wp::GetLocString( 'Dismiss' ) ), 'onclick' => 'var ctlMsg=jQuery(this).closest(".notice");jQuery(this).attr("disabled","");ctlMsg.find(".seraph_accel_spinner").show();jQuery.ajax({url:"' . Plugin::GetAdminApiUri( array( 'StateSet', null ), array( 'settChangedUpdateCache' => '' ) ) . '",type:"POST",data:""}).always(function(res){seraph_accel.Ui.BannerMsgClose(ctlMsg);});return false;' ) ) .
 				Ui::Spinner( false, array( 'class' => 'ctlVaMiddle', 'style' => array( 'display' => 'none' ) ) )
 			, 0 ), Wp::GetKsesSanitizeCtx( 'admin' ) ) );
 		}
@@ -836,7 +841,7 @@ function _CheckUpdatePostProcessAdd( $aPostUpdated )
 	$lock = new Lock( 'l', $dirQueue );
 	if( !$lock -> Acquire( 5 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return;
 	}
 
@@ -883,7 +888,7 @@ function _CheckUpdatePostProcessRtn( $full = true )
 			$lock = new Lock( 'l', $dirQueue );
 			if( !$lock -> Acquire( 5 ) )
 			{
-				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 				continue;
 			}
 
@@ -953,7 +958,7 @@ function OnAsyncTask_CheckUpdatePostProcessAdd( $args )
 	$lock = new Lock( 'l', $dirQueue );
 	if( !$lock -> Acquire( 5 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return;
 	}
 
@@ -976,7 +981,7 @@ function OnAsyncTask_CheckUpdatePostProcessAddPostponed( $args )
 	$lock = new Lock( 'l', $dirQueue );
 	if( !$lock -> Acquire( 5 ) )
 	{
-		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+		LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 		return;
 	}
 
@@ -1282,7 +1287,7 @@ function _UpdateGeoDb_MmC2IP( $dirTmp, $lock, $apiKey )
 
 	ksort( $aRegionsIp );
 
-	Gen::FileWriteTmpAndReplace( array( $lock, 5 ), GetCacheDir() . '/db/mm/c2ip-v1.dat', @serialize( $aRegionsIp ) );
+	Gen::FileWriteTmpAndReplace( array( $lock, 5 ), GetCacheDir() . '/db/mm/c2ip-v1.dat', Gen::Serialize( $aRegionsIp ) );
 }
 
 function _OnUpdateGeoDb_Mm_Start()
@@ -1326,7 +1331,7 @@ function _OnUpdateGeoDb_Mm_Finish()
 function _ManagePage()
 {
 	Plugin::CmnScripts( array( 'Cmn', 'Gen', 'Ui', 'Net', 'AdminUi' ) );
-	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.32.1' );
+	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.32.2' );
 	Plugin::Loc_ScriptLoad( Plugin::ScriptId( 'Admin' ) );
 	wp_enqueue_script( Plugin::ScriptId( 'Admin' ) );
 
@@ -1363,7 +1368,7 @@ function _ManagePage()
 							echo( Ui::Label( $info[ 'cont' ][ 'postUpd' ], false, array( 'data-id-cont' => 'postUpd' ) ) );
 							echo( Ui::TagOpen( 'p' ) );
 							{
-								echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnPostUpdCancel(this); return false;' ) ) );
+								echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnPostUpdCancel(this, "' . Plugin::GetAdminApiFuncNonce( 'PostUpdCancel' ) . '"); return false;' ) ) );
 								echo( Ui::Spinner( false, array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'display' => 'none' ) ) ) );
 							}
 							echo( Ui::TagClose( 'p' ) );
@@ -1375,7 +1380,7 @@ function _ManagePage()
 							echo( Ui::Label( $info[ 'cont' ][ 'scheUpd' ], false, array( 'data-id-cont' => 'scheUpd' ) ) );
 							echo( Ui::TagOpen( 'p' ) );
 							{
-								echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnScheUpdCancel(this); return false;' ) ) );
+								echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnScheUpdCancel(this, "' . Plugin::GetAdminApiFuncNonce( 'ScheUpdCancel' ) . '"); return false;' ) ) );
 								echo( Ui::Spinner( false, array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'display' => 'none' ) ) ) );
 							}
 							echo( Ui::TagClose( 'p' ) );
@@ -1387,8 +1392,8 @@ function _ManagePage()
 							echo( Ui::Label( $info[ 'cont' ][ 'cleanUp' ], false, array( 'data-id-cont' => 'cleanUp' ) ) );
 							echo( Ui::TagOpen( 'p' ) );
 							{
-								echo( Ui::Button( Wp::GetLocString( 'Start', null, 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this,1,"' . wp_create_nonce( 'op-1' ) . '"); return false;' ) ) );
-								echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnCacheOpCancel(this,1,"' . wp_create_nonce( 'op-cancel' ) . '"); return false;' ) ) );
+								echo( Ui::Button( Wp::GetLocString( 'Start', null, 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this, 1, "' . Plugin::GetAdminApiFuncNonce( 'CacheOpBegin', 1 ) . '"); return false;' ) ) );
+								echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnCacheOpCancel(this, 1, "' . Plugin::GetAdminApiFuncNonce( 'CacheOpCancel', 1 ) . '"); return false;' ) ) );
 								echo( Ui::Spinner( false, array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'display' => 'none' ) ) ) );
 							}
 							echo( Ui::TagClose( 'p' ) );
@@ -1414,8 +1419,8 @@ function _ManagePage()
 								echo( Ui::Label( $info[ 'cont' ][ 'extDb' ], false, array( 'data-id-cont' => 'extDb' ) ) );
 								echo( Ui::TagOpen( 'p' ) );
 								{
-									echo( Ui::Button( Wp::GetLocString( 'Update' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnExtDbUpdBegin(this); return false;' ) ) );
-									echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnExtDbUpdCancel(this); return false;' ) ) );
+									echo( Ui::Button( Wp::GetLocString( 'Update' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnExtDbUpdBegin(this, "' . Plugin::GetAdminApiFuncNonce( 'ExtDbUpdBegin' ) . '"); return false;' ) ) );
+									echo( Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnExtDbUpdCancel(this, "' . Plugin::GetAdminApiFuncNonce( 'ExtDbUpdCancel' ) . '"); return false;' ) ) );
 									echo( Ui::Spinner( false, array( 'class' => array( 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'display' => 'none' ) ) ) );
 								}
 								echo( Ui::TagClose( 'p' ) );
@@ -1440,8 +1445,8 @@ function _ManagePage()
 					echo( Ui::Tag( 'table', Ui::Tag( 'tbody', GetStatCont( $siteId, get_option( 'seraph_accel_status' ) ), array( 'data-id-cont' => 'stat' ) ), array( 'class' => 'form-table stat' ) ) );
 
 					echo( Ui::Tag( 'div',
-						Ui::Button( esc_html_x( 'Refresh', 'admin.Manage_Stat', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnStatOp( this, true ); return false;' ) ) .
-						Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnStatOp( this, false ); return false;' ) ) .
+						Ui::Button( esc_html_x( 'Refresh', 'admin.Manage_Stat', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnStatOp( this, true, "' . Plugin::GetAdminApiFuncNonce( 'UpdateStatBegin' ) . '" ); return false;' ) ) .
+						Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnStatOp( this, false, "' . Plugin::GetAdminApiFuncNonce( 'UpdateStatCancel' ) . '" ); return false;' ) ) .
 						Ui::Spinner( false, array( 'class' => 'ctlSpaceAfter ctlVaMiddle', 'style' => array( 'display' => 'none' ) ) )
 					) );
 				}
@@ -1498,11 +1503,11 @@ function _ManagePage()
 					}
 
 					echo( Ui::Tag( 'div',
-						Ui::Button( Wp::safe_html_x( 'Delete', 'admin.Manage_Operate', 'seraphinite-accelerator' ), true, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this,2,"' . wp_create_nonce( 'op-2' ) . '");return false;' ) ) .
-						Ui::Button( Wp::safe_html_x( 'Revalidate', 'admin.Manage_Operate', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this,0,"' . wp_create_nonce( 'op-0' ) . '");return false;' ) ) .
-						Ui::Button( Wp::safe_html_x( 'CheckRevalidate', 'admin.Manage_Operate', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this,3,"' . wp_create_nonce( 'op-3' ) . '");return false;' ) ) .
-						Ui::Button( Wp::safe_html_x( 'SrvDel', 'admin.Manage_Operate', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this,10,"' . wp_create_nonce( 'op-10' ) . '");return false;' ) ) .
-						Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnCacheOpCancel(this,undefined,"' . wp_create_nonce( 'op-cancel' ) . '");return false;' ) ) .
+						Ui::Button( Wp::safe_html_x( 'Delete', 'admin.Manage_Operate', 'seraphinite-accelerator' ), true, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this, 2, "' . Plugin::GetAdminApiFuncNonce( 'CacheOpBegin', 2 ) . '");return false;' ) ) .
+						Ui::Button( Wp::safe_html_x( 'Revalidate', 'admin.Manage_Operate', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this, 0, "' . Plugin::GetAdminApiFuncNonce( 'CacheOpBegin', 0 ) . '");return false;' ) ) .
+						Ui::Button( Wp::safe_html_x( 'CheckRevalidate', 'admin.Manage_Operate', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this, 3, "' . Plugin::GetAdminApiFuncNonce( 'CacheOpBegin', 3 ) . '");return false;' ) ) .
+						Ui::Button( Wp::safe_html_x( 'SrvDel', 'admin.Manage_Operate', 'seraphinite-accelerator' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnCacheOp(this, 10, "' . Plugin::GetAdminApiFuncNonce( 'CacheOpBegin', 10 ) . '");return false;' ) ) .
+						Ui::Button( Wp::GetLocString( 'Cancel' ), false, null, null, 'button', array( 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle', 'cancel' ), 'style' => array( 'min-width' => '7em' ), 'disabled' => true, 'onclick' => 'seraph_accel.Manager._int.OnCacheOpCancel(this, undefined, "' . Plugin::GetAdminApiFuncNonce( 'CacheOpCancel', 0 ) . '");return false;' ) ) .
 						Ui::NumberBox( null, 5, array( 'min' => 1, 'class' => array( 'ctlSpaceAfter', 'ctlSpaceVBefore', 'ctlVaMiddle', 'tmDataRefresh' ), 'placeholder' => '0', 'style' => array( 'display' => 'none', 'width' => '4em' ) ) ) .
 						Ui::Spinner( false, array( 'class' => 'ctlSpaceAfter ctlSpaceVBefore ctlVaMiddle', 'style' => array( 'display' => 'none' ) ) ) .
 						Ui::Tag( 'span', null, array( 'class' => 'ctlSpaceAfter ctlSpaceVBefore ctlVaMiddle ctlInlineBlock descr', 'style' => array( 'display' => 'none' ) ) ) .
@@ -1532,7 +1537,7 @@ function _ManagePage()
 						) );
 
 						echo( Ui::Tag( 'p',
-							Ui::Button( esc_html_x( 'Check', 'admin.Manage_HtmlChecker', 'seraphinite-accelerator' ), true, null, null, 'button', array( 'class' => array( 'ns-all', 'ns-uri', 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnHtmlCheck( this );return false;' ) ) .
+							Ui::Button( esc_html_x( 'Check', 'admin.Manage_HtmlChecker', 'seraphinite-accelerator' ), true, null, null, 'button', array( 'class' => array( 'ns-all', 'ns-uri', 'ctlSpaceAfter', 'ctlVaMiddle' ), 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.Manager._int.OnHtmlCheck(this, "' . Plugin::GetAdminApiFuncNonce( 'HtmlCheck' ) . '");return false;' ) ) .
 							Ui::Spinner( false, array( 'class' => 'ctlVaMiddle', 'style' => array( 'display' => 'none' ) ) )
 						) );
 
@@ -1574,7 +1579,7 @@ function _ManagePage()
 	Ui::PostBoxes( Plugin::GetSubjectTitle( esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ) ), array( 'body' => array(  ), 'normal' => array(), 'side' => array(  ) ),
 		array(),
 		get_defined_vars(),
-		array( 'wrap' => array( 'id' => 'seraph_accel_manage', 'data-oninit' => 'seraph_accel.Manager._int.views = ' . @json_encode( $aViews ) . ';seraph_accel.Manager._int.geos = ' . @json_encode( $aGeos ) . ';seraph_accel.Manager._int.langs = ' . @json_encode( $aLangs ) . ';seraph_accel.Manager._int.OnDataRefreshInit(this,' . ( $adminMsModes[ 'local' ] ? 'false' : 'true' ) . ')' ) )
+		array( 'wrap' => array( 'id' => 'seraph_accel_manage', 'data-oninit' => 'seraph_accel.Manager._int.views = ' . @json_encode( $aViews ) . ';seraph_accel.Manager._int.geos = ' . @json_encode( $aGeos ) . ';seraph_accel.Manager._int.langs = ' . @json_encode( $aLangs ) . ';seraph_accel.Manager._int.OnDataRefreshInit(this, ' . ( $adminMsModes[ 'local' ] ? 'false' : 'true' ) . ', "' . Plugin::GetAdminApiFuncNonce( 'GetData', $adminMsModes[ 'local' ] ? null : 'allSites' ) . '")' ) )
 	);
 }
 
@@ -1582,7 +1587,7 @@ function GetHostingBannerContent()
 {
 	$rmtCfg = PluginRmtCfg::Get();
 
-	$urlLogoImg = add_query_arg( array( 'v' => '2.32.1' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
+	$urlLogoImg = add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
 	$urlMoreInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlHostingInfo' );
 
 	$res = '';
@@ -1876,7 +1881,7 @@ function GetStatusData( $siteId )
 				$lock -> Release();
 			}
 			else
-				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			unset( $lock );
 		}
 
@@ -2016,17 +2021,17 @@ function OnAsyncTask_UpdateStat( $args )
 	PluginFileValues::Del( 'su' );
 }
 
-function OnAdminApi_UpdateStatBegin( $args )
+function OnAdminApi_UpdateStatBegin( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return( Gen::E_ACCESS_DENIED );
 
 	return( Plugin::AsyncTaskPost( 'UpdateStat' ) );
 }
 
-function OnAdminApi_UpdateStatCancel( $args )
+function OnAdminApi_UpdateStatCancel( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return( Gen::E_ACCESS_DENIED );
 
 	return( PluginFileValues::Del( 'su' ) );
@@ -2043,7 +2048,7 @@ function PostUpdCancelEx( $siteId )
 		$lock = new Lock( 'l', $dirQueue );
 		if( !$lock -> Acquire( 5 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 5 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			return( Gen::E_FAIL );
 		}
 
@@ -2065,16 +2070,17 @@ function PostUpdCancel( $siteId = null )
 		PostUpdCancelEx( $siteIdEnum );
 }
 
-function OnAdminApi_PostUpdCancel( $args )
+function OnAdminApi_PostUpdCancel( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return( Gen::E_ACCESS_DENIED );
+
 	return( PostUpdCancelEx( GetSiteId() ) );
 }
 
-function OnAdminApi_ScheUpdCancel( $args )
+function OnAdminApi_ScheUpdCancel( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return( Gen::E_ACCESS_DENIED );
 
 	return( PluginFileValues::Del( 'schu' ) );
@@ -2093,17 +2099,17 @@ function OnAsyncTask_ExtDbUpdSche( $args )
 	OnAsyncTask_ExtDbUpd( $args );
 }
 
-function OnAdminApi_ExtDbUpdBegin( $args )
+function OnAdminApi_ExtDbUpdBegin( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return( Gen::E_ACCESS_DENIED );
 
 	return( Plugin::AsyncTaskPost( 'ExtDbUpd' ) );
 }
 
-function OnAdminApi_ExtDbUpdCancel( $args )
+function OnAdminApi_ExtDbUpdCancel( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return( Gen::E_ACCESS_DENIED );
 
 	return( PluginFileValues::Del( 'edbu' ) );
@@ -2397,11 +2403,11 @@ function MsgUnpackLocIds( $v )
 
 }
 
-function OnAdminApi_GetData( $args )
+function OnAdminApi_GetData( $args, $aNonce )
 {
 	$res = array();
 
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce, ($args[ 'allSites' ]??null) ? 'allSites' : null ) )
 		return( $res );
 
 	$siteId = !($args[ 'allSites' ]??null) ? GetSiteId() : null;
@@ -2607,7 +2613,7 @@ function OnAsyncTask_CacheOp( $args )
 
 }
 
-function OnAdminApi_CacheOpBegin( $args )
+function OnAdminApi_CacheOpBegin( $args, $aNonce )
 {
 	if( !current_user_can( 'manage_options' ) )
 		return( Gen::E_ACCESS_DENIED );
@@ -2615,7 +2621,7 @@ function OnAdminApi_CacheOpBegin( $args )
 	$args[ 'uri' ] = array_map( 'trim', explode( ";", str_replace( array( '{ASTRSK}' ), array( '*' ), Gen::GetArrField( $args, array( 'uri' ), '' ) ) ) );
 	$args[ 'op' ] = @intval( ($args[ 'op' ]??'0') );
 
-	if( !wp_verify_nonce( ($args[ '_wpnonce' ]??''), 'op-' . $args[ 'op' ] ) )
+	if( !Plugin::VerifyAdminApiFuncNonce( $aNonce, $args[ 'op' ] ) )
 		return( Gen::E_CONTEXT_EXPIRED );
 
 	if( isset( $args[ 'v' ] ) )
@@ -2666,18 +2672,21 @@ function OnAdminApi_CacheOpBegin( $args )
 	return( Plugin::AsyncTaskPost( 'CacheOp', $args ) );
 }
 
-function OnAdminApi_CacheOpCancel( $args )
+function OnAdminApi_CacheOpCancel( $args, $aNonce )
 {
 	if( !current_user_can( 'manage_options' ) )
 		return( Gen::E_ACCESS_DENIED );
-	if( !wp_verify_nonce( ($args[ '_wpnonce' ]??''), 'op-cancel' ) )
+
+	$op = @intval( ($args[ 'op' ]??'0') );
+	if( !Plugin::VerifyAdminApiFuncNonce( $aNonce, $op ) )
 		return( Gen::E_CONTEXT_EXPIRED );
-	return( CacheOpCancel( @intval( ($args[ 'op' ]??'0') ) ) );
+
+	return( CacheOpCancel( $op ) );
 }
 
-function OnAdminApi_HtmlCheck( $args )
+function OnAdminApi_HtmlCheck( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return( array( 'err' => 'access_denied' ) );
 
 	Gen::SetTimeLimit( 300 );
@@ -2957,9 +2966,9 @@ function OnAdminApi_HtmlCheck( $args )
 	return( array( 'err' => '', 'info' => $info, 'list' => $aValidationError ) );
 }
 
-function OnAdminApi_LogClear( $args )
+function OnAdminApi_LogClear( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce ) )
 		return;
 
 	Gen::LogClear( GetCacheDir() . LogGetRelativeFile(), true );

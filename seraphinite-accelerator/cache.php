@@ -473,7 +473,7 @@ function _Process( $sites )
 		$lock = new Lock( 'dl', $cacheRootPath );
 		if( !$lock -> Acquire( 2 ) )
 		{
-			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
+			LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 			return( Gen::E_FAIL );
 		}
 
@@ -616,7 +616,7 @@ function _Process( $sites )
 			$lock = new Lock( 'dl', $cacheRootPath );
 			if( !$lock -> Acquire( 2 ) )
 			{
-				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds', Ui::MsgWarn, 'Generic' );
+				LogWrite( 'Can\'t lock \'' . $lock -> GetFileName() . '\' file within 2 seconds, acquired stack: ' . json_encode( $lock -> GetAcquiredStack() ), Ui::MsgWarn, 'Generic' );
 				return( Gen::E_FAIL );
 			}
 

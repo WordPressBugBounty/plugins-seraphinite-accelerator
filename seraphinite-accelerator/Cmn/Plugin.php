@@ -170,7 +170,7 @@ class PluginFileValues
 		}
 
 		$val = Gen::FileGetContentExclusive( PluginFileValues::GetFileNameEx( $dir, $name ), false, 1 );
-		$val = ( $val !== false ) ? @unserialize( $val ) : null;
+		$val = ( $val !== false ) ? Gen::UnserializeEx( $val ) : null;
 
 		Gen::SetArrField( self::$_cache, array( $dir[ 1 ], $name ), $val );
 		self::$_lastUpdateTime = $tmCur;
@@ -184,7 +184,7 @@ class PluginFileValues
 
 	static function SetEx( array $dir, $name, $val )
 	{
-		$hr = Gen::FilePutContentExclusive( PluginFileValues::GetFileNameEx( $dir, $name ), @serialize( $val ), 1 );
+		$hr = Gen::FilePutContentExclusive( PluginFileValues::GetFileNameEx( $dir, $name ), Gen::Serialize( $val ), 1 );
 		if( Gen::HrFail( $hr ) )
 			return( $hr );
 
@@ -316,7 +316,7 @@ class PluginRmtCfg
 			$args[ 'epid' ] = Wp::GetSiteId();
 			$args[ 'id' ] = 'wordpress-accelerator';
 			$args[ 'name' ] = 'Accelerator';
-			$args[ 'v' ] = '2.32.1';
+			$args[ 'v' ] = '2.32.2';
 			$args[ 'pk' ] = 'Base';
 			$args[ 'cfg' ] = '';
 			$args[ 'loc' ] = Wp::GetLocale();
@@ -338,11 +338,11 @@ class PluginRmtCfg
 		if( $lastCheckPackage === null && $lastCheckVer !== null )
 			$lastCheckPackage = 'Base';
 
-		if( $lastCheckVer !== '2.32.1' || $lastCheckPackage !== 'Base' )
+		if( $lastCheckVer !== '2.32.2' || $lastCheckPackage !== 'Base' )
 		{
 			$state = Plugin::StateGet();
 
-			if( $lastCheckVer !== '2.32.1' && !isset( $state[ 'changeVerCheck' ] ) )
+			if( $lastCheckVer !== '2.32.2' && !isset( $state[ 'changeVerCheck' ] ) )
 			{
 				$state[ 'changeVerCheck' ] = $lastCheckVer !== null ? $lastCheckVer : '';
 				Plugin::StateSet( $state );
@@ -359,7 +359,7 @@ class PluginRmtCfg
 
 		if( !$bForce )
 		{
-			if( $bFirstTimeOnly && $lastCheckVer == '2.32.1' )
+			if( $bFirstTimeOnly && $lastCheckVer == '2.32.2' )
 				return( Gen::S_FALSE );
 
 			$lastUpdTime = ($data[ 'updTime' ]??null);
@@ -378,7 +378,7 @@ class PluginRmtCfg
 			$args[ 'epid' ] = Wp::GetSiteId();
 			$args[ 'id' ] = 'wordpress-accelerator';
 			$args[ 'name' ] = 'Accelerator';
-			$args[ 'v' ] = '2.32.1';
+			$args[ 'v' ] = '2.32.2';
 			$args[ 'pk' ] = 'Base';
 			$args[ 'cfg' ] = '';
 			$args[ 'loc' ] = Wp::GetLocale();
@@ -395,7 +395,7 @@ class PluginRmtCfg
 			if( $data[ 'mdfTime' ] >= $timeMdf )
 			{
 				$data[ 'updTime' ] = $curUpdTime;
-				$data[ 'plgVer' ] = '2.32.1';
+				$data[ 'plgVer' ] = '2.32.2';
 				$data[ 'plgPk' ] = 'Base';
 
 				$hr = PluginOptions::Set( self::STG_VER, self::STG_ID, $data, __CLASS__ . '::' );
@@ -412,7 +412,7 @@ class PluginRmtCfg
 
 		$data[ 'mdfTime' ] = $timeMdf;
 		$data[ 'updTime' ] = $curUpdTime;
-		$data[ 'plgVer' ] = '2.32.1';
+		$data[ 'plgVer' ] = '2.32.2';
 		$data[ 'plgPk' ] = 'Base';
 
 		if( $timeMdf )
@@ -598,19 +598,16 @@ class Plugin
 		add_action( 'wp_loaded',
 			function()
 			{
-				if( isset( $_REQUEST[ 'seraph_accel_api' ] ) )
+				if( isset( $_GET[ 'seraph_accel_api' ] ) )
 					self::_OnApiCall( '', 'seraph_accel_api' );
 			}
 		, -999999 );
 
 		add_filter( 'plugins_update_check_locales', __CLASS__ . '::_on_check_plugins_updates', 10, 1 );
 
-		add_action( 'admin_post_nopriv_seraph_accel_api', function() { unset( $_REQUEST[ 'action' ] ); self::_OnApiCall( '', 'fn' ); } );
-		add_action( 'admin_post_seraph_accel_api', function() { unset( $_REQUEST[ 'action' ] ); self::_OnApiCall( '', 'fn' ); } );
-
 		if( $isAdminMode )
 		{
-			add_action( 'wp_ajax_seraph_accel_api', function() { unset( $_REQUEST[ 'action' ] ); self::_OnApiCall( 'Admin', 'fn' ); } );
+			add_action( 'wp_ajax_seraph_accel_api', function() { unset( $_GET[ 'action' ] ); self::_OnApiCall( 'Admin', 'fn' ); } );
 
 			add_filter( 'plugin_action_links_' . Plugin::GetCurBaseName(),
 				function( $actions, $plugin_file )
@@ -705,16 +702,25 @@ class Plugin
 
 	static private function _OnApiCall( $m, $fn )
 	{
-		$apiFunc = Wp::SanitizeId( ($_REQUEST[ $fn ]??null) );
-		if( !$apiFunc )
+		$funcName = Wp::SanitizeId( ($_GET[ $fn ]??null) );
+		if( !$funcName )
 		{
 			wp_die( '', 400 );
 			return;
 		}
 
-		unset( $_REQUEST[ $fn ] );
+		unset( $_GET[ $fn ] );
 
-		self::_ApiCall_Make( 'seraph_accel\\On' . $m . 'Api_' . $apiFunc, $_REQUEST );
+		$aNonce = null;
+		if( $fn == 'fn' )
+		{
+			$aNonce = array( stripslashes( ($_GET[ '_n' ]??'') ), $funcName );
+			unset( $_GET[ '_n' ] );
+		}
+
+		$a = array_merge( $_GET, $_POST );
+
+		self::_ApiCall_Make( 'seraph_accel\\On' . $m . 'Api_' . $funcName, $a, $aNonce );
 		exit();
 	}
 
@@ -843,12 +849,12 @@ class Plugin
 		$dataItem = null; $hTaskCtl = null;
 		if( Gen::FileContentExclusive_Open( $h, OnAsyncTasksGetFile(), 1, 'cb+' ) == Gen::S_OK )
 		{
-			$data = Gen::GetArrField( @unserialize( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
+			$data = Gen::GetArrField( Gen::UnserializeEx( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
 			$dataItem = self::_AsyncTaskCut( $data, $taskName, $taskRunTime );
 
 			if( $dataItem )
 			{
-				if( !Gen::FileContentExclusive_Put( $h, $data ? @serialize( array( 'data' => $data ) ) : '' ) )
+				if( !Gen::FileContentExclusive_Put( $h, $data ? Gen::Serialize( array( 'data' => $data ) ) : '' ) )
 					$dataItem = null;
 				else if( isset( $dataItem[ 's' ] ) && Gen::FileContentExclusive_Open( $hTaskCtl, OnAsyncTasksGetFile() . $dataItem[ 's' ], 1, 'cb+' ) != Gen::S_OK )
 				{
@@ -874,9 +880,9 @@ class Plugin
 
 				if( Gen::FileContentExclusive_Open( $h, OnAsyncTasksGetFile(), 1, 'cb+' ) == Gen::S_OK )
 				{
-					$data = Gen::GetArrField( @unserialize( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
+					$data = Gen::GetArrField( Gen::UnserializeEx( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
 					if( self::_AsyncTaskCut( $data, $taskName, $taskRunTime, true ) )
-						Gen::FileContentExclusive_Put( $h, $data ? @serialize( array( 'data' => $data ) ) : '' );
+						Gen::FileContentExclusive_Put( $h, $data ? Gen::Serialize( array( 'data' => $data ) ) : '' );
 					Gen::FileContentExclusive_Close( $h );
 					unset( $h );
 				}
@@ -925,9 +931,9 @@ class Plugin
 		$dataItem = null;
 		if( Gen::FileContentExclusive_Open( $h, OnAsyncTasksGetFile(), 1, 'cb+' ) == Gen::S_OK )
 		{
-			$data = Gen::GetArrField( @unserialize( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
+			$data = Gen::GetArrField( Gen::UnserializeEx( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
 			$dataItem = self::_AsyncTaskGetNextRun( $data, false, $cbFilter, $changed );
-			if( $changed && !Gen::FileContentExclusive_Put( $h, $data ? @serialize( array( 'data' => $data ) ) : '' ) )
+			if( $changed && !Gen::FileContentExclusive_Put( $h, $data ? Gen::Serialize( array( 'data' => $data ) ) : '' ) )
 				$dataItem = null;
 
 			Gen::FileContentExclusive_Close( $h );
@@ -999,9 +1005,9 @@ class Plugin
 			$dataItem = null;
 			if( Gen::FileContentExclusive_Open( $h, OnAsyncTasksGetFile(), 1, 'cb+' ) == Gen::S_OK )
 			{
-				$data = Gen::GetArrField( @unserialize( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
+				$data = Gen::GetArrField( Gen::UnserializeEx( ( string )Gen::FileContentExclusive_Get( $h ) ), array( 'data' ), array() );
 				$dataItem = self::_AsyncTaskGetNextRun( $data, true, $cbFilter, $changed );
-				if( $changed && !Gen::FileContentExclusive_Put( $h, $data ? @serialize( array( 'data' => $data ) ) : '' ) )
+				if( $changed && !Gen::FileContentExclusive_Put( $h, $data ? Gen::Serialize( array( 'data' => $data ) ) : '' ) )
 					$dataItem = null;
 
 				Gen::FileContentExclusive_Close( $h );
@@ -1206,7 +1212,7 @@ class Plugin
 			return( $hr );
 		}
 
-		$data = Gen::GetArrField( @unserialize( Gen::FileContentExclusive_Get( $h, '' ) ), array( 'data' ), array() );
+		$data = Gen::GetArrField( Gen::UnserializeEx( Gen::FileContentExclusive_Get( $h, '' ) ), array( 'data' ), array() );
 		if( $singleton )
 		{
 			foreach( $data as $i => $dataItem )
@@ -1244,7 +1250,7 @@ class Plugin
 
 			$data[] = $dataItemNew;
 
-		if( !Gen::FileContentExclusive_Put( $h, @serialize( array( 'data' => $data ) ) ) )
+		if( !Gen::FileContentExclusive_Put( $h, Gen::Serialize( array( 'data' => $data ) ) ) )
 		{
 			Gen::FileContentExclusive_Close( $h );
 			return( Gen::E_FAIL );
@@ -1276,7 +1282,7 @@ class Plugin
 
 		$hr = Gen::S_FALSE;
 
-		$data = Gen::GetArrField( @unserialize( Gen::FileContentExclusive_Get( $h, '' ) ), array( 'data' ), array() );
+		$data = Gen::GetArrField( Gen::UnserializeEx( Gen::FileContentExclusive_Get( $h, '' ) ), array( 'data' ), array() );
 		foreach( $data as $i => $dataItem )
 		{
 			if( $dataItem[ 'n' ] !== $name || ($dataItem[ 'b' ]??null) !== $blogIdCur )
@@ -1296,7 +1302,7 @@ class Plugin
 			$hr = Gen::S_OK;
 		}
 
-		if( $hr == Gen::S_OK && !Gen::FileContentExclusive_Put( $h, $data ? @serialize( array( 'data' => $data ) ) : '' ) )
+		if( $hr == Gen::S_OK && !Gen::FileContentExclusive_Put( $h, $data ? Gen::Serialize( array( 'data' => $data ) ) : '' ) )
 			$hr = Gen::E_FAIL;
 
 		Gen::FileContentExclusive_Close( $h );
@@ -1316,7 +1322,7 @@ class Plugin
 
 		$res = null;
 
-		$data = Gen::GetArrField( @unserialize( Gen::FileContentExclusive_Get( $h, '' ) ), array( 'data' ), array() );
+		$data = Gen::GetArrField( Gen::UnserializeEx( Gen::FileContentExclusive_Get( $h, '' ) ), array( 'data' ), array() );
 		foreach( $data as $i => $dataItem )
 		{
 			if( $dataItem[ 'n' ] !== $name || ($dataItem[ 'b' ]??null) !== $blogIdCur )
@@ -1519,7 +1525,7 @@ class Plugin
 		$res .= Ui::TagOpen( 'div', array( 'class' => 'ctlSpaceVBefore seraph_accel_switchto' ) );
 		{
 
-			$res .= Ui::Button( $switchBtnName, $isBtmPrimary, null, 'seraph_accel_btnok', 'button', array( 'onclick' => 'seraph_accel.PluginAdmin.SwitchTo("' . $mode . '","' . add_query_arg( array( 'action' => 'seraph_accel_act', 'fn' => 'acceptEula' ), get_admin_url( NULL, 'admin-ajax.php' ) ) . '","' . Plugin::RmtCfgFld_GetLoc( PluginRmtCfg::Get(), 'Links.UrlProductInfo' ) . '")', 'class' => 'ctlSpaceAfter ctlVaMiddle' ) );
+			$res .= Ui::Button( $switchBtnName, $isBtmPrimary, null, 'seraph_accel_btnok', 'button', array( 'onclick' => 'seraph_accel.PluginAdmin.SwitchTo("' . $mode . '","' . add_query_arg( array( 'action' => 'seraph_accel_act', '_wpnonce' => wp_create_nonce( 'acceptEula' ), 'fn' => 'acceptEula' ), get_admin_url( NULL, 'admin-ajax.php' ) ) . '","' . Plugin::RmtCfgFld_GetLoc( PluginRmtCfg::Get(), 'Links.UrlProductInfo' ) . '")', 'class' => 'ctlSpaceAfter ctlVaMiddle' ) );
 			$res .= Ui::Spinner( false, array( 'class' => 'ctlVaMiddle', 'style' => array( 'display' => 'none' ) ) );
 
 		}
@@ -1567,7 +1573,7 @@ class Plugin
 		$res .= '<br/><br/>' . Ui::Button( esc_html_x( 'RateSmallBtn', 'admin.Common_RateIt', 'seraphinite-accelerator' ), true, null, 'ctlSpaceAfter', 'button', array( 'onclick' => 'window.open(\'' . self::_GetRateItUrl( $rmtCfg ) . '\', \'_blank\')' ) );
 
 		$res .= Ui::Tag( 'span',
-			Ui::Tag( 'input', null, array( 'type' => 'button', 'class' => 'button-link', 'style' => array( 'margin-right' => '1em', 'vertical-align' => 'middle' ), 'value' => esc_html( Wp::GetLocString( 'Dismiss' ) ), 'onclick' => 'seraph_accel.PluginAdmin.RateItCont_Set(\'' . $blockId . '\',false,\'' . add_query_arg( array( 'action' => 'seraph_accel_act', 'fn' => '' ), get_admin_url( null, 'admin-ajax.php' ) ) . '\');return false;' ) ),
+			Ui::Tag( 'input', null, array( 'type' => 'button', 'class' => 'button-link', 'style' => array( 'margin-right' => '1em', 'vertical-align' => 'middle' ), 'value' => esc_html( Wp::GetLocString( 'Dismiss' ) ), 'onclick' => 'seraph_accel.PluginAdmin.RateItCont_Set(\'' . $blockId . '\',false,\'' . add_query_arg( array( 'action' => 'seraph_accel_act', '_wpnonce' => wp_create_nonce( 'rateIt' ), 'fn' => '' ), get_admin_url( null, 'admin-ajax.php' ) ) . '\');return false;' ) ),
 			array( 'class' => 'actions' )
 		);
 
@@ -1590,9 +1596,40 @@ class Plugin
 		return( $res );
 	}
 
-	static function OutputNotAcceptedPageContent()
+	static function OutputNotAcceptedPageContent( $title = null )
 	{
-		Ui::PostBoxes( Plugin::GetPluginString( 'TitleLong' ) );
+
+		if( !$title )
+			$title = Plugin::GetPluginString( 'TitleLong' );
+
+		Ui::PostBoxes_MetaboxAdd( 'acceptEula', esc_html_x( 'AcceptBtn', 'admin.Common_Eula', 'seraphinite-accelerator' ), false,
+			function( $callbacks_args, $box )
+			{
+				extract( $box[ 'args' ] );
+
+				$rmtCfg = PluginRmtCfg::Get();
+
+				$acceptBtnName = esc_html_x( 'AcceptBtn', 'admin.Common_Eula', 'seraphinite-accelerator' );
+
+				$res = '';
+
+				$res .= '<p>' . vsprintf( esc_html_x( 'AcceptInfo_%1$s%2$s%3$s', 'admin.Common_Eula', 'seraphinite-accelerator' ), Gen::ArrFlatten( array(
+					Ui::Link( array( '', '' ), Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlEula' ), true ),
+					$acceptBtnName
+				) ) ) . '</p>';
+
+				$res .= '<input type="button" class="button button-primary" value="' . $acceptBtnName . '" style="margin-right: 0.5em;" onclick="window.location.href=\'' . add_query_arg( array( 'action' => 'seraph_accel_act', '_wpnonce' => wp_create_nonce( 'acceptEula' ), 'fn' => 'acceptEula', 'redir' => rawurlencode( esc_url( $_SERVER[ 'REQUEST_URI' ] ) ), '_' => time()  ), get_admin_url( NULL, 'admin-ajax.php' ) ) . '\'" />';
+
+				echo( $res );
+			},
+			get_defined_vars(), 'body'
+		);
+
+		Ui::PostBoxes( $title, array( 'body' => array( 'nosort' => true ), 'normal' => array() ),
+			array(),
+			get_defined_vars()
+		);
+
 	}
 
 	static function GetNavMenuTitle()
@@ -1664,10 +1701,10 @@ class Plugin
 		$rmtCfg = PluginRmtCfg::Get();
 
 		$urlProductInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlProductInfo' );
-		$urlAboutPluginImg = file_exists( __DIR__ . '/../Images/ProductLogo.png' ) ? add_query_arg( array( 'v' => '2.32.1' ), Plugin::FileUri( '../Images/ProductLogo.png', __FILE__ ) ) : null;
+		$urlAboutPluginImg = file_exists( __DIR__ . '/../Images/ProductLogo.png' ) ? add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( '../Images/ProductLogo.png', __FILE__ ) ) : null;
 		$urlAboutPluginDocs = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlProductDocs' );
 		$urlAboutPluginSupport = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlProductSupport' );
-		$url3rdPartySoft = file_exists( __DIR__ . '/../third-party-software.html' ) ? add_query_arg( array( 'v' => '2.32.1' ), Plugin::FileUri( '../third-party-software.html', __FILE__ ) ) : null;
+		$url3rdPartySoft = file_exists( __DIR__ . '/../third-party-software.html' ) ? add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( '../third-party-software.html', __FILE__ ) ) : null;
 
 		$urlEula = null;
 
@@ -1676,7 +1713,7 @@ class Plugin
 		$res .= Ui::Tag( 'p' );
 
 		{
-			$version = esc_html( '2.32.1' );
+			$version = esc_html( '2.32.2' );
 
 			$res .= Ui::TagOpen( 'div' );
 
@@ -1725,7 +1762,7 @@ class Plugin
 	{
 		$rmtCfg = PluginRmtCfg::Get();
 
-		$urlAboutUsLogoImg = file_exists( __DIR__ . '/../Images/VendorLogo.png' ) ? add_query_arg( array( 'v' => '2.32.1' ), Plugin::FileUri( '../Images/VendorLogo.png', __FILE__ ) ) : null;
+		$urlAboutUsLogoImg = file_exists( __DIR__ . '/../Images/VendorLogo.png' ) ? add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( '../Images/VendorLogo.png', __FILE__ ) ) : null;
 		$urlMorePlugins = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlMorePlugins' );
 		$urlMoreInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlMain' );
 
@@ -2021,17 +2058,9 @@ class Plugin
 		return( Plugin::FileUri( 'seraphinite-accelerator', null, $siteUrlRelative ) );
 	}
 
-	static function GetApiUri2( $funcName = '', $args = array() )
-	{
-		$res = add_query_arg( array_merge( array( 'action' => 'seraph_accel_api', 'fn' => $funcName ), $args ), get_admin_url( NULL, 'admin-post.php' ) );
-		if( empty( $funcName ) )
-			$res .= '=';
-		return( $res );
-	}
-
 	static function IsApiRequest()
 	{
-		return( isset( $_REQUEST[ 'seraph_accel_api' ] ) );
+		return( isset( $_GET[ 'seraph_accel_api' ] ) );
 	}
 
 	static function GetApiUri( $funcName = '', $args = array(), $urlBase = '' )
@@ -2045,9 +2074,41 @@ class Plugin
 		return( $res );
 	}
 
+	private static function _GetAdminApiFuncNonceAction( $funcName, $prms = null )
+	{
+		return( 'seraph_accel_api_' . $funcName . ( $prms !== null ? Gen::Serialize( $prms ) : '' ) );
+	}
+
+	static function GetAdminApiFuncNonce( $funcName, $prms = null )
+	{
+		return( wp_create_nonce( self::_GetAdminApiFuncNonceAction( $funcName, $prms ) ) );
+	}
+
+	static function VerifyAdminApiFuncNonce( $aNonce, $prms = null )
+	{
+		return( wp_verify_nonce( $aNonce[ 0 ], self::_GetAdminApiFuncNonceAction( $aNonce[ 1 ], $prms ) ) );
+	}
+
 	static function GetAdminApiUri( $funcName = '', $args = array() )
 	{
-		$res = add_query_arg( array_merge( array( 'action' => 'seraph_accel_api', 'fn' => $funcName ), $args ), Net::Url2Uri( get_admin_url( NULL, 'admin-ajax.php' ) ) );
+		$argsMain = array( 'action' => 'seraph_accel_api' );
+		if( $funcName )
+		{
+			if( is_array( $funcName ) )
+			{
+				$argsMain[ 'fn' ] = $funcName[ 0 ];
+				$argsMain[ '_n' ] = is_array( $funcName ) ? Plugin::GetAdminApiFuncNonce( $funcName[ 0 ], $funcName[ 1 ] !== null ? $funcName[ 1 ] : $args ) : Plugin::GetAdminApiFuncNonce( $funcName );
+			}
+			else
+			{
+				$argsMain[ 'fn' ] = $funcName;
+				$argsMain[ '_n' ] = Plugin::GetAdminApiFuncNonce( $funcName );
+			}
+		}
+		else
+			$argsMain[ 'fn' ] = '';
+
+		$res = add_query_arg( array_merge( $argsMain, $args ), Net::Url2Uri( get_admin_url( NULL, 'admin-ajax.php' ) ) );
 		if( empty( $funcName ) )
 			$res .= '=';
 		return( $res );
@@ -2255,7 +2316,7 @@ class Plugin
 				return( null );
 
 			$verFrom = self::_PrevVer_GetInt( $plgVerPrev );
-			$verTo = self::_PrevVer_GetInt( '2.32.1' );
+			$verTo = self::_PrevVer_GetInt( '2.32.2' );
 			if( $verTo < $verFrom )
 				list( $verTo, $verFrom ) = array( $verFrom, $verTo );
 
@@ -2277,7 +2338,7 @@ class Plugin
 
 		$rmtCfg = PluginRmtCfg::Get();
 
-		$url = add_query_arg( array( 'action' => 'seraph_accel_act', 'fn' => '' ), get_admin_url( NULL, 'admin-ajax.php' ) );
+		$url = add_query_arg( array( 'action' => 'seraph_accel_act', '_wpnonce' => wp_create_nonce( 'changeVersionConfirm' ), 'fn' => '' ), get_admin_url( NULL, 'admin-ajax.php' ) );
 
 		ob_start();
 
@@ -2306,7 +2367,7 @@ class Plugin
 		    return( null );
 
 		$rmtCfg = PluginRmtCfg::Get();
-		$url = add_query_arg( array( 'action' => 'seraph_accel_act', 'fn' => '' ), get_admin_url( NULL, 'admin-ajax.php' ) );
+		$url = add_query_arg( array( 'action' => 'seraph_accel_act', '_wpnonce' => wp_create_nonce( 'rateIt' ), 'fn' => '' ), get_admin_url( NULL, 'admin-ajax.php' ) );
 
 		ob_start();
 
@@ -2353,9 +2414,9 @@ class Plugin
 			$acceptBtnName
 		) ) ) . '</p>';
 
-		$res .= '<input type="button" class="button button-primary" value="' . $acceptBtnName . '" style="margin-right: 0.5em;" onclick="window.location.href=\'' . add_query_arg( array( 'action' => 'seraph_accel_act', 'fn' => 'acceptEula', 'redir' => rawurlencode( esc_url( $_SERVER[ 'REQUEST_URI' ] ) ), '_' => time()  ), get_admin_url( NULL, 'admin-ajax.php' ) ) . '\'" />';
+		$res .= '<input type="button" class="button button-primary" value="' . $acceptBtnName . '" style="margin-right: 0.5em;" onclick="window.location.href=\'' . add_query_arg( array( 'action' => 'seraph_accel_act', '_wpnonce' => wp_create_nonce( 'acceptEula' ), 'fn' => 'acceptEula', 'redir' => rawurlencode( esc_url( $_SERVER[ 'REQUEST_URI' ] ) ), '_' => time()  ), get_admin_url( NULL, 'admin-ajax.php' ) ) . '\'" />';
 
-		return( Ui::BannerMsg( Ui::MsgWarn, $res ) );
+		return( Ui::BannerMsg( Ui::MsgWarn, $res, 0, array( 'class' => 'seraph_accel_visible_only_outside' ) ) );
 	}
 
 	static function _OnFilter_AdminFooterText( $text )
@@ -2380,7 +2441,7 @@ class Plugin
 			if( (self::$g_aAlreadyIncludedObj[ 'css' ][ $id ]??null) )
 				continue;
 
-			wp_enqueue_style( Plugin::CmnScriptId( $id ), add_query_arg( Plugin::GetFileUrlPackageParams(), $fileUrl . '/' . $id . '.css' ), array(), '2.32.1' );
+			wp_enqueue_style( Plugin::CmnScriptId( $id ), add_query_arg( Plugin::GetFileUrlPackageParams(), $fileUrl . '/' . $id . '.css' ), array(), '2.32.2' );
 
 			self::$g_aAlreadyIncludedObj[ 'css' ][ $id ] = true;
 		}
@@ -2447,7 +2508,7 @@ class Plugin
 
 			$scrHndId = Plugin::CmnScriptId( $id );
 
-			wp_register_script( $scrHndId, add_query_arg( Plugin::GetFileUrlPackageParams(), $fileUrl . '/' . $id . '.js' ), $deps, '2.32.1' );
+			wp_register_script( $scrHndId, add_query_arg( Plugin::GetFileUrlPackageParams(), $fileUrl . '/' . $id . '.js' ), $deps, '2.32.2' );
 			if( $id == 'Gen' )
 				Plugin::Loc_ScriptLoad( $scrHndId );
 			wp_enqueue_script( $scrHndId );
@@ -2568,19 +2629,31 @@ class Plugin
 		switch( $fn )
 		{
 		case 'acceptEula':
+			if( !current_user_can( 'manage_options' ) || !wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'acceptEula' ) )
+				wp_die( '', 403 );
+
 			self::_AcceptEula();
 
 			break;
 
 		case 'changeVersionConfirm':
+			if( !current_user_can( 'manage_options' ) || !wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'changeVersionConfirm' ) )
+				wp_die( '', 403 );
+
 			self::_PrevVer_Confirm();
 			break;
 
 		case 'rateItDisable':
+			if( !current_user_can( 'manage_options' ) || !wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'rateIt' ) )
+				wp_die( '', 403 );
+
 			self::_RateIt_Set( false );
 			break;
 
 		case 'rateItPostpone':
+			if( !current_user_can( 'manage_options' ) || !wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'rateIt' ) )
+				wp_die( '', 403 );
+
 			self::_RateIt_Set( true );
 			break;
 
@@ -2623,7 +2696,7 @@ class Plugin
 		exit();
 	}
 
-	static private function _ApiCall_Make( $userFuncId, $args )
+	static private function _ApiCall_Make( $userFuncId, $args, $aNonce = null )
 	{
 		if( !Gen::DoesFuncExist( $userFuncId ) )
 		{
@@ -2636,7 +2709,7 @@ class Plugin
 				$args[ $argKey ] = stripslashes( $arg );
 
 		Plugin::ApiCall_EnableOutput( false );
-		$res = call_user_func( $userFuncId, $args );
+		$res = call_user_func( $userFuncId, $args, $aNonce );
 		Plugin::ApiCall_EnableOutput( true );
 
 		if( $res === null )
@@ -2891,7 +2964,7 @@ class Plugin
 
 							var sendDataUrl = "<?php echo( Gen::GetArrField( $rmtCfg, 'Questionnaires.SendAnswerUrlTpl' ) ); ?>";
 							sendDataUrl = sendDataUrl.replace( "{EndPointId}",					encodeURI( "<?php echo( Wp::GetSiteId() ); ?>" ) );
-							sendDataUrl = sendDataUrl.replace( "{PluginVersion}",				encodeURI( "2.32.1" ) );
+							sendDataUrl = sendDataUrl.replace( "{PluginVersion}",				encodeURI( "2.32.2" ) );
 							sendDataUrl = sendDataUrl.replace( "{PluginMode}",					encodeURI( "base" ) );
 							sendDataUrl = sendDataUrl.replace( "{PluginPackage}",				encodeURI( "Base" ) );
 							sendDataUrl = sendDataUrl.replace( "{QuestionnaireId}",				encodeURI( "<?php echo( ($q[ 'id' ]??null) ); ?>" ) );
@@ -2990,9 +3063,9 @@ class RmtCfgFldLoc
 	}
 }
 
-function OnAdminApi_StateSet( $args )
+function OnAdminApi_StateSet( $args, $aNonce )
 {
-	if( !current_user_can( 'manage_options' ) )
+	if( !current_user_can( 'manage_options' ) || !Plugin::VerifyAdminApiFuncNonce( $aNonce, $args ) )
 		return( Gen::E_ACCESS_DENIED );
 
 	$fields = array();
@@ -3015,6 +3088,6 @@ function OnAdminApi_StateSet( $args )
 		$fields[ Wp::SanitizeId( $id ) ] = $val;
 	}
 
-	Plugin::StateUpdateFlds( $fields );
+	return( Plugin::StateUpdateFlds( $fields ) );
 }
 

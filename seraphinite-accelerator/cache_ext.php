@@ -32,7 +32,10 @@ function _CacheExt_SockDoRequest( $addr, $method, $url, $headers = null, $port =
 	return( Wp::RemoteRequest( $method, Net::UrlDeParse( $urlComps, 0, array( PHP_URL_USER, PHP_URL_PASS, PHP_URL_QUERY, PHP_URL_FRAGMENT ) ), array( 'headers' => $headers, 'sslverify' => false ) ) );
 }
 
-function _CacheExt_GetResponseResString( $requestRes, $body = false )
+const CACHEEXT_GETRESPONSERESSTRING_BODY_MAXLEN = 2000;
+const CACHEEXT_GETRESPONSERESSTRING_DATASEND_MAXLEN = 1000;
+
+function _CacheExt_GetResponseResString( $requestRes, $body = CACHEEXT_GETRESPONSERESSTRING_BODY_MAXLEN, $dataSend = CACHEEXT_GETRESPONSERESSTRING_DATASEND_MAXLEN )
 {
 	if( is_int( $requestRes ) )
 		return( 'Error code: ' . $requestRes );
@@ -48,8 +51,10 @@ function _CacheExt_GetResponseResString( $requestRes, $body = false )
 	$aHdrSent = ( array )($requestRes[ 'headers_sent' ]??null);
 	if( isset( $aHdrSent[ 'Authorization' ] ) )
 		$aHdrSent[ 'Authorization' ] = '***';
+	if( isset( $aHdrSent[ 'X-Auth-Key' ] ) )
+		$aHdrSent[ 'X-Auth-Key' ] = '***';
 
-	return( 'HTTP ' . ( isset( $requestRes[ 'method' ] ) ? ( $requestRes[ 'method' ] . ' ' ) : '' ) . wp_remote_retrieve_response_code( $requestRes ) . ' ' . ( string )($requestRes[ 'url' ]??null) . ', sent headers: ' . @json_encode( $aHdrSent ) . ( isset( $requestRes[ 'data_sent' ] ) ? ( ', sent data: ' . substr( $requestRes[ 'data_sent' ], 0, 1000 ) ) : '' ) . ', response headers: ' . @json_encode( ( array )Net::GetHeadersFromWpRemoteGet( $requestRes ) ) . ', response body: ' . substr( wp_remote_retrieve_body( $requestRes ), 0, 2000 ) );
+	return( 'HTTP ' . ( isset( $requestRes[ 'method' ] ) ? ( $requestRes[ 'method' ] . ' ' ) : '' ) . wp_remote_retrieve_response_code( $requestRes ) . ' ' . ( string )($requestRes[ 'url' ]??null) . ', sent headers: ' . @json_encode( $aHdrSent ) . ( $dataSend && isset( $requestRes[ 'data_sent' ] ) ? ( ', sent data: ' . substr( $requestRes[ 'data_sent' ], 0, is_int( $dataSend ) ? $dataSend : null ) ) : '' ) . ', response headers: ' . @json_encode( ( array )Net::GetHeadersFromWpRemoteGet( $requestRes ) ) . ( $body ? ( ', response body: ' . substr( wp_remote_retrieve_body( $requestRes ), 0, is_int( $body ) ? $body : null ) ) : '' ) );
 }
 
 function _CacheExt_Nginx_GetUrlKey( $url, $method = 'GET' )
@@ -1022,20 +1027,7 @@ function CacheExt_Clear( $url = null )
 		else
 			$requestBody[ 'purge_everything' ] = true;
 
-		$aHdr = array( 'Content-Type' => 'application/json' );
-		$requestBody = json_encode( $requestBody );
-		switch( Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'auth' ), '' ) )
-		{
-		case 'key':
-			$aHdr[ 'X-Auth-Email' ] = Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'email' ), '' );
-			$aHdr[ 'X-Auth-Key' ] = Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'apiKey' ), '' );
-			break;
-		case 'token':
-			$aHdr[ 'Authorization' ] = 'Bearer ' . Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'apiToken' ), '' );
-			break;
-		}
-
-		$requestRes = Wp::RemoteRequest( 'POST', 'https://api.cloudflare.com/client/v4/zones/' . rawurlencode( Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'zoneId' ), '' ) ) . '/purge_cache', array( 'body' => $requestBody, 'headers' => $aHdr, 'sslverify' => false ) );
+		$requestRes = _CloudFlare_API_Call( null, $sett, 'POST', '/purge_cache', $requestBody );
 
 		if( ($sett[ 'log' ]??null) && ($sett[ 'logScope' ][ 'srvClr' ]??null) )
 			LogWrite( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes ), Ui::MsgInfo, 'Server/cloud cache update' );
@@ -1058,5 +1050,423 @@ function CacheExt_Clear( $url = null )
 		if( ($sett[ 'log' ]??null) && ($sett[ 'logScope' ][ 'srvClr' ]??null) )
 			LogWrite( 'CloudFlare: ' . $logInfo, Ui::MsgInfo, 'Server/cloud cache update' );
 	}
+}
+
+function _CloudFlare_API_Call( $transport, $sett, $method, $endpoint, $data = null, $timeout = 5 )
+{
+	$aHdr = array( 'Content-Type' => 'application/json' );
+	switch( Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'auth' ), '' ) )
+	{
+		case 'key':
+			$aHdr[ 'X-Auth-Email' ] = Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'email' ), '' );
+			$aHdr[ 'X-Auth-Key' ] = Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'apiKey' ), '' );
+			break;
+		case 'token':
+			$aHdr[ 'Authorization' ] = 'Bearer ' . Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'apiToken' ), '' );
+			break;
+	}
+
+	return( Wp::RemoteRequest( $method, 'https://api.cloudflare.com/client/v4/zones/' . rawurlencode( Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'zoneId' ), '' ) ) . $endpoint, array( 'body' => $data ? json_encode( $data ) : null, 'headers' => $aHdr, 'timeout' => $timeout, 'transport' => $transport ) ) );
+}
+
+function CloudFlare_Update_CacheRule( $sett )
+{
+
+	$sCloudFlarePlan = null;
+
+	$ctxMs = new AnyObj();
+	$ctxMs -> siteUrl = Gen::SetLastSlash( Wp::GetSiteRootUrl(), true );
+
+	if( !Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'zoneId' ), '' ) )
+		return( Gen::S_FALSE );
+
+	$bEnable = Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'cache' ), false );
+	$bNeedGeo = Gen::GetArrField( $sett, array( 'cache', 'views' ), false ) && Gen::GetArrField( $sett, array( 'cache', 'viewsGeo', 'enable' ), false );
+
+	$aRule = array(
+		'enabled'     => Gen::GetArrField( $sett, array( 'cache', 'enable' ), false ) && ( $sCloudFlarePlan === 'Enterprise' || !$bNeedGeo ) && $bEnable,
+
+		'description' => 'Seraph-Accel Page Caching for \'' . Net::GetUrlWithoutProto( Gen::SetLastSlash( $ctxMs -> siteUrl, false ) ) . '\' (Auto)',
+
+		'action'      => 'set_cache_settings',
+
+		'action_parameters' => array(
+			'cache'    => true,
+			'additional_cacheable_ports' => array(),
+			'browser_ttl' => array(
+				'mode'    => 'bypass',
+
+			),
+			'vary'  => array(
+				'default' => array(
+					'action' => 'normalize',
+				),
+			),
+			'edge_ttl' => array(
+				'mode'            => 'respect_origin',
+				'status_code_ttl' => array(
+
+					array( 'status_code_range' => [ 'from' => 400, 'to' => 599 ], 'value' => -1 ),
+				),
+			),
+		),
+
+		'expression'  => 'http.request.method eq"GET"and http.request.uri.path.extension in{"""html""htm""php"}',
+	);
+
+	$aCacheRuleId = Gen::GetArrField( Plugin::DataGet(), array( 'cloudFlarePageCacheRuleId' ), array() );
+	if( ($aCacheRuleId[ 'zone' ]??null) != Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'zoneId' ), '' ) )
+		$aCacheRuleId = array();
+
+	if( !$aRule[ 'enabled' ] && !$aCacheRuleId )
+		return( Gen::S_FALSE );
+
+	if( $aRule[ 'enabled' ] )
+	{
+		$aSiteUrl = Net::UrlParse( $ctxMs -> siteUrl );
+		if( !$aSiteUrl )
+			return( Gen::E_INTERNAL );
+
+		$ctxMs -> aPathExcl = array();
+
+		if( Wp::IsMultisite() && !Gen::Constant( 'SUBDOMAIN_INSTALL' ) && get_current_blog_id() == BLOG_ID_CURRENT_SITE )
+		{
+			$ctxMs -> cb =
+				function( $ctxMs, $siteId, $site, $sett, $availablePlugins )
+				{
+					if( $siteId == 'm' )
+						return;
+
+					$addrSubSite = Gen::SetLastSlash( Wp::GetSiteRootUrl(), true );
+
+					$aSiteUrl = Net::UrlParse( $addrSubSite );
+					$ctxMs -> aPathExcl[ $aSiteUrl[ 'path' ] ] = 1;
+				}
+			;
+
+			_DropInInit_EnumSites( array( $ctxMs, 'cb' ), $sett );
+		}
+
+		$bCtxActive = !Gen::GetArrField( $sett, array( 'cache', 'ctx' ), false ) || !Gen::GetArrField( $sett, array( 'cache', 'ctxSkip' ), false );
+
+		$aCookieExcl = array( 'wordpress_test_cookie' => 1 );
+
+		$aArgExcl = null;
+		if( !Gen::GetArrField( $sett, array( 'cache', 'exclArgsAll' ), true ) )
+			$aArgExcl = array( 'seraph_accel_gf' => 1 );
+
+		{
+			$ctxMs -> aPathExcl[ $aSiteUrl[ 'path' ] . 'wp-admin' ] = 1;
+			$ctxMs -> aPathExcl[ Gen::SetLastSlash( Net::UrlDeParse( Net::UrlParse( get_admin_url() ), 0, array(), array( PHP_URL_PATH ) ), false ) ] = 1;
+
+			$ctxMs -> aPathExcl[ $aSiteUrl[ 'path' ] . 'wp-login' ] = 1;
+			$ctxMs -> aPathExcl[ $aSiteUrl[ 'path' ] . 'wp-cron' ] = 1;
+
+		}
+
+		if( Gen::GetArrField( $sett, array( 'cache', 'views' ), false ) )
+		{
+			$bNeedSepDeviceTypes = false;
+			{
+				$nDeviceGrp = 0;
+				foreach( Gen::GetArrField( $sett, array( 'cache', 'viewsDeviceGrps' ), array() ) as $viewsDeviceGrp )
+					if( ($viewsDeviceGrp[ 'enable' ]??null) )
+						$nDeviceGrp++;
+
+				$bNeedSepDeviceTypes = $nDeviceGrp > 0;
+			}
+
+			if( $sCloudFlarePlan === 'Enterprise' )
+			{
+				$aRule[ 'action_parameters' ][ 'cache_key' ][ 'user' ][ 'device_type' ] = $bNeedSepDeviceTypes;
+				$aRule[ 'action_parameters' ][ 'cache_key' ][ 'user' ][ 'geo' ] = $bNeedGeo;
+			}
+			else
+			{
+				$aRule[ 'action_parameters' ][ 'cache_key' ][ 'cache_by_device_type' ] = $bNeedSepDeviceTypes;
+
+			}
+
+			foreach( Gen::GetArrField( $sett, array( 'cache', 'viewsGrps' ), array() ) as $viewsGrp )
+			{
+				if( !($viewsGrp[ 'enable' ]??null) )
+					continue;
+
+				if( is_array( $aCookieExcl ) )
+				{
+					foreach( Gen::GetArrField( $viewsGrp, array( 'cookies' ), array() ) as $cookieExpr )
+					{
+						$cookieExpr = ExprConditionsSet_Parse( $cookieExpr );
+						$cookieExpr = end( $cookieExpr )[ 'expr' ];
+						if( $delim = IsStrRegExp( $cookieExpr ) )
+						{
+							$cookieExpr = IsStrRegExpWithSimpStrSrch( $cookieExpr, $delim );
+							if( !$cookieExpr )
+							{
+								$aCookieExcl = null;
+								break;
+							}
+						}
+
+						$aCookieExcl[ $cookieExpr ] = 1;
+					}
+				}
+
+			}
+		}
+
+		{
+			if( is_array( $aCookieExcl ) )
+				foreach( Gen::GetArrField( $sett, array( 'cache', 'exclCookies' ), array() ) as $exclCookie )
+					$aCookieExcl[ $exclCookie ] = 1;
+
+			if( $bCtxActive )
+			{
+				if( is_array( $aCookieExcl ) )
+					$aCookieExcl[ 'wordpress_logged_in' ] = 1;
+
+				foreach( Gen::GetArrField( $sett, array( 'cache', 'ctxGrps' ), array() ) as $ctxGrp )
+				{
+					if( !($ctxGrp[ 'enable' ]??null) )
+						continue;
+
+					if( is_array( $aCookieExcl ) )
+					{
+						foreach( Gen::GetArrField( $ctxGrp, array( 'cookies' ), array() ) as $cookieExpr )
+						{
+							$cookieExpr = ExprConditionsSet_Parse( $cookieExpr );
+							$cookieExpr = end( $cookieExpr )[ 'expr' ];
+							if( $delim = IsStrRegExp( $cookieExpr ) )
+							{
+								$cookieExpr = IsStrRegExpWithSimpStrSrch( $cookieExpr, $delim );
+								if( !$cookieExpr )
+								{
+									$aCookieExcl = null;
+									break;
+								}
+							}
+
+							$aCookieExcl[ $cookieExpr ] = 1;
+						}
+					}
+				}
+			}
+		}
+
+		if( is_array( $aArgExcl ) )
+		{
+			foreach( Gen::GetArrField( $sett, array( 'cache', 'exclArgs' ), array() ) as $exclArg )
+			{
+				if( $delim = IsStrRegExp( $exclArg ) )
+				{
+					$exclArg = IsStrRegExpWithSimpStrSrch( $exclArg, $delim );
+					if( !$exclArg )
+					{
+						$aArgExcl = null;
+						break;
+					}
+				}
+
+				$aArgExcl[ $exclArg ] = 1;
+			}
+		}
+
+		if( $bCtxActive )
+		{
+			foreach( Gen::GetArrField( $sett, array( 'cache', 'ctxGrps' ), array() ) as $ctxGrp )
+			{
+				if( !($ctxGrp[ 'enable' ]??null) )
+					continue;
+
+				if( is_array( $aArgExcl ) )
+					foreach( Gen::GetArrField( $ctxGrp, array( 'args' ), array() ) as $arg )
+						$aArgExcl[ $arg ] = 1;
+			}
+		}
+
+		{
+			if( isset( $aSiteUrl[ 'port' ] ) && $aSiteUrl[ 'port' ] != 80 && $aSiteUrl[ 'port' ] != 443 )
+				$aRule[ 'action_parameters' ][ 'additional_cacheable_ports' ][] = ( int )$aSiteUrl[ 'port' ];
+
+			$aRule[ 'expression' ] .= 'and http.host eq"' . _CloudFlare_EscRuleStr( $aSiteUrl[ 'host' ] ) . '"';
+			if( $aSiteUrl[ 'path' ] != '/' )
+				$aRule[ 'expression' ] .= 'and http.request.uri.path wildcard"' . _CloudFlare_EscRuleStr( $aSiteUrl[ 'path' ] ) . '*"';
+
+			if( $ctxMs -> aPathExcl )
+			{
+				$ctxMs -> aPathExcl = array_filter( array_keys( $ctxMs -> aPathExcl ), 'is_string' );
+
+				$aRule[ 'expression' ] .= 'and not(';
+				$aRule[ 'expression' ] .= implode( 'or ', array_map( function( $v ) { return( 'http.request.uri.path wildcard"' . _CloudFlare_EscRuleStr( $v ) . '*"' ); }, $ctxMs -> aPathExcl ) );
+				$aRule[ 'expression' ] .= ')';
+			}
+		}
+
+		if( is_array( $aCookieExcl ) )
+		{
+			$aCookieExcl = array_keys( $aCookieExcl );
+
+			foreach( $aCookieExcl as $cookieExcl )
+				$aRule[ 'expression' ] .= 'and not http.cookie wildcard"*' . _CloudFlare_EscRuleStr( $cookieExcl ) . '*"';
+		}
+		else
+			$aRule[ 'expression' ] .= 'and http.cookie eq""';
+
+		if( is_array( $aArgExcl ) )
+		{
+			$aArgExcl = array_keys( $aArgExcl );
+
+			foreach( $aArgExcl as $argExcl )
+				$aRule[ 'expression' ] .= 'and not http.request.uri.query wildcard"*' . _CloudFlare_EscRuleStr( $argExcl ) . '*"';
+		}
+		else
+		{
+			$aQueryFirstArgIncl = array( 'seraph_accel_gi', 'seraph_accel_gp', 'seraph_accel_ai' );
+
+			$aRule[ 'expression' ] .= 'and(http.request.uri.query eq""';
+			foreach( $aQueryFirstArgIncl as $queryFirstArgIncl )
+				$aRule[ 'expression' ] .= 'or http.request.uri.query wildcard"' . _CloudFlare_EscRuleStr( $queryFirstArgIncl ) . '=*"';
+			$aRule[ 'expression' ] .= ')';
+		}
+	}
+
+	$transport = null;
+
+	$requestRes = _CloudFlare_API_Call( $transport, $sett, 'GET', '/rulesets/phases/http_request_cache_settings/entrypoint', null, 15 );
+	$hr = Net::GetHrFromWpRemoteGet( $requestRes, false, true );
+
+	if( $hr != Gen::S_OK && $hr != Gen::E_NOT_FOUND )
+	{
+		Gen::LastErrDsc_Set( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes, true, true ) );
+		if( ($sett[ 'log' ]??null) )
+			LogWrite( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes ), Ui::MsgErr, 'Server/cloud cache enabling' );
+		return( $hr );
+	}
+
+	$body = json_decode( wp_remote_retrieve_body( $requestRes ), true );
+
+	if( $hr == Gen::E_NOT_FOUND || empty( ($body[ 'result' ][ 'id' ]??null) ) )
+	{
+		if( !$bEnable )
+			return( Plugin::DataUpdateFlds( array( 'cloudFlarePageCacheRuleId' => null ) ) );
+		return( _CloudFlare_Update_CacheRule_HandleResponse( _CloudFlare_API_Call( $transport, $sett, 'PUT', '/rulesets/phases/http_request_cache_settings/entrypoint', array( 'rules' => array( $aRule ) ), 15 ), $sett ) );
+	}
+
+	$ruleset_id  = ($body[ 'result' ][ 'id' ]??null);
+	$target_rule = null;
+	foreach( ( array )($body[ 'result' ][ 'rules' ]??array()) as $rule )
+	{
+		if( ( !empty( ($aCacheRuleId[ 'rule' ]??null) ) && $rule[ 'id' ] === $aCacheRuleId[ 'rule' ] ) || ( ($rule[ 'description' ]??null) === $aRule[ 'description' ] ) )
+		{
+			$target_rule = $rule;
+			break;
+		}
+	}
+
+	if( !$target_rule )
+	{
+		if( !$bEnable )
+			return( Plugin::DataUpdateFlds( array( 'cloudFlarePageCacheRuleId' => null ) ) );
+		return( _CloudFlare_Update_CacheRule_HandleResponse( _CloudFlare_API_Call( $transport, $sett, 'POST', '/rulesets/' . $ruleset_id . '/rules', $aRule, 15 ), $sett ) );
+	}
+
+	$target_id = $target_rule[ 'id' ];
+
+	if( !$bEnable )
+	{
+		Plugin::DataUpdateFlds( array( 'cloudFlarePageCacheRuleId' => null ) );
+
+		$requestRes = _CloudFlare_API_Call( $transport, $sett, 'DELETE', '/rulesets/' . $ruleset_id . '/rules/' . $target_id, null, 15 );
+		$hr = Net::GetHrFromWpRemoteGet( $requestRes, false, true );
+
+		if( $hr != Gen::S_OK )
+		{
+			Gen::LastErrDsc_Set( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes, true, true ) );
+			if( ($sett[ 'log' ]??null) )
+				LogWrite( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes ), Ui::MsgErr, 'Server/cloud cache enabling' );
+		}
+
+		return( $hr );
+	}
+
+	if( ($aCacheRuleId[ 'rule' ]??'') !== $target_id || ($aCacheRuleId[ 'ruleset' ]??'') !== $ruleset_id )
+		Plugin::DataUpdateFlds( array( 'cloudFlarePageCacheRuleId' => array( 'zone' => Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'zoneId' ), '' ), 'ruleset' => $ruleset_id, 'rule' => $target_id ) ) );
+
+	if( _CloudFlare_Update_CacheRule_IsEqual( $target_rule, $aRule ) )
+		return( Gen::S_FALSE );
+
+	return( _CloudFlare_Update_CacheRule_HandleResponse( _CloudFlare_API_Call( $transport, $sett, 'PATCH', '/rulesets/' . $ruleset_id . '/rules/' . $target_id, $aRule, 15 ), $sett, $target_id ) );
+
+}
+
+function _CloudFlare_EscRuleStr( $v )
+{
+	if( is_array( $v ) )
+		return( array_map( 'seraph_accel\\_CloudFlare_EscRuleStr', $v ) );
+	return( Gen::StrReplaceKeyed( array( '\\' => '\\\\', '"' => '\\"', '*' => '\\*' ), $v ) );
+}
+
+function _CloudFlare_Update_CacheRule_IsEqual( $existing_rule, $new_payload )
+{
+
+	if( !isset( $new_payload[ 'enabled' ] ) )
+		$new_payload[ 'enabled' ] = true;
+
+	$filtered_existing = array_intersect_key( $existing_rule, $new_payload );
+
+	$normalize = function( &$arr ) use( &$normalize )
+	{
+		if( !is_array( $arr ) )
+			return;
+
+		if( array_keys( $arr ) !== range( 0, count( $arr ) - 1 ) )
+			ksort( $arr );
+
+		foreach( $arr as &$val )
+			$normalize( $val );
+	};
+
+	$normalize( $filtered_existing );
+	$normalize( $new_payload );
+
+	return( wp_json_encode( $filtered_existing ) === wp_json_encode( $new_payload ) );
+}
+
+function _CloudFlare_Update_CacheRule_HandleResponse( $requestRes, $sett, $known_rule_id = null )
+{
+	$hr = Net::GetHrFromWpRemoteGet( $requestRes, false, true );
+	if( $hr != Gen::S_OK )
+	{
+		Gen::LastErrDsc_Set( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes, true, true ) );
+		if( ($sett[ 'log' ]??null) )
+			LogWrite( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes ), Ui::MsgErr, 'Server/cloud cache enabling' );
+		return( $hr );
+	}
+
+	$data = json_decode( wp_remote_retrieve_body( $requestRes ), true );
+
+	if( empty( $data[ 'success' ] ) )
+	{
+		Gen::LastErrDsc_Set( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes, true, true ) );
+		if( ($sett[ 'log' ]??null) )
+			LogWrite( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes ), Ui::MsgErr, 'Server/cloud cache enabling' );
+		return( Gen::E_FAIL );
+	}
+
+	$ruleset_id = ($data[ 'result' ][ 'id' ]??'');
+	$rules = ($data[ 'result' ][ 'rules' ]??array());
+
+	if( !$known_rule_id && !empty( $rules ) )
+	{
+		$last_rule = end( $rules );
+		$known_rule_id = ($last_rule[ 'id' ]??'');
+	}
+
+	if( $ruleset_id && $known_rule_id )
+		Plugin::DataUpdateFlds( array( 'cloudFlarePageCacheRuleId' => array( 'zone' => Gen::GetArrField( $sett, array( 'cache', 'cloudflare', 'zoneId' ), '' ), 'ruleset' => $ruleset_id, 'rule' => $known_rule_id ) ) );
+
+	if( ($sett[ 'log' ]??null) )
+		LogWrite( 'CloudFlare: ' . _CacheExt_GetResponseResString( $requestRes ), Ui::MsgInfo, 'Server/cloud cache enabling' );
+	return( Gen::S_OK );
 }
 

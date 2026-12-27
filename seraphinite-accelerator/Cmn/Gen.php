@@ -98,7 +98,10 @@ class Gen
 			return( $hrOp );
 
 		if( $hr == Gen::S_OK )
+		{
+			self::_HrAccom_LastErr();
 			return( Gen::HrSuccFromFail( $hrOp ) );
+		}
 
 		if( Gen::HrSucc( $hr ) )
 			return( $hr );
@@ -106,7 +109,26 @@ class Gen
 		if( Gen::HrFail( $hrOp ) )
 			return( $hr );
 
+		self::_HrAccom_LastErr();
 		return( Gen::HrSuccFromFail( $hr ) );
+	}
+
+	private static function _HrAccom_LastErr()
+	{
+		$lastErrDsc = Gen::LastErrDsc_Get();
+		if( $lastErrDsc === null )
+			return;
+
+		Gen::LastWarnDscs_Add( $lastErrDsc );
+		Gen::LastErrDsc_Set( null );
+	}
+
+	static function HrAccom_GetErrDscs()
+	{
+		$lastErrDsc = Gen::LastErrDsc_Get();
+		if( $lastErrDsc === null )
+			return( Gen::LastWarnDscs_Get() );
+		return( array( $lastErrDsc ) + Gen::LastWarnDscs_Get() );
 	}
 
 	static function NullIfEmpty( $v )
@@ -629,7 +651,10 @@ class Gen
 		{
 			$bakFile = $homePath . $id . '-' . date( 'Y-m-d_His' ) . '.htaccess';
 			if( !@copy( $htaccessFile, $bakFile ) )
+			{
 				$bakSucc = false;
+				Gen::LastWarnDscs_Add( LocId::Pack( 'FileWriteErr_%1$s', 'Common', array( $bakFile ) ) );
+			}
 
 			$aPrev = @glob( $homePath . $id . '-*.htaccess' );
 			if( count( $aPrev ) > $bakLim )
@@ -646,7 +671,13 @@ class Gen
 		if( !function_exists( 'insert_with_markers' ) )
 			require_once( ABSPATH . 'wp-admin/includes/misc.php' );
 
-		return( insert_with_markers( $htaccessFile, $id, $content ) === false ? Gen::E_ACCESS_DENIED : ( $bakSucc ? Gen::S_OK : Gen::E_ACCESS_DENIED ) );
+		if( insert_with_markers( $htaccessFile, $id, $content ) === false )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileWriteErr_%1$s', 'Common', array( $htaccessFile ) ) );
+			return( Gen::E_ACCESS_DENIED );
+		}
+
+		return( $bakSucc ? Gen::S_OK : Gen::E_ACCESS_DENIED );
 	}
 
 	static function HtAccess_QuoteUri( $uri )
@@ -1320,11 +1351,26 @@ class Gen
 		{
 			if( function_exists( 'str_starts_with' ) )
 				return( str_starts_with( $haystack, $needle ) );
-			return( substr_compare( $haystack, $needle, 0, strlen( $needle ) ) === 0 );
+			return( strncmp( $haystack, $needle, strlen( $needle ) ) === 0 );
 		}
 
 		foreach( $needle as $k => $needleEl )
 			if( Gen::StrStartsWith( $haystack, $needleEl ) )
+			{
+				$needleKey = $k;
+				return( true );
+			}
+
+		return( false );
+	}
+
+	static function StrIStartsWith( string $haystack, $needle, &$needleKey = null )
+	{
+		if( is_string( $needle ) )
+			return( strncasecmp( $haystack, $needle, strlen( $needle ) ) === 0 );
+
+		foreach( $needle as $k => $needleEl )
+			if( Gen::StrIStartsWith( $haystack, $needleEl ) )
 			{
 				$needleKey = $k;
 				return( true );
@@ -1794,9 +1840,7 @@ class Gen
 
 	static function MicroTimeStamp( $time = null )
 	{
-		if( $time === null )
-			$time = microtime( true );
-		return( preg_replace( '@[^\\d]@', '', ( string )$time ) );
+		return( preg_replace( '@[^\\d]@', '', sprintf( '%.6F', $time === null ? microtime( true ) : ( float )$time ) ) );
 	}
 
 	static function ExecGetMdlNames( $name, array &$info = array() )
@@ -1988,6 +2032,17 @@ class Gen
 	static function LastErrDsc_Is()
 	{
 		return( self::$_lastErrDsc !== null );
+	}
+
+	static function LastWarnDscs_Add( $txt )
+	{
+		if( !self::$_lastErrDscSkip )
+			self::$_aLastWarnDsc[] = $txt;
+	}
+
+	static function LastWarnDscs_Get()
+	{
+		return( self::$_aLastWarnDsc !== null ? self::$_aLastWarnDsc : array() );
 	}
 
 	static function GetLocPackFileReadErr( $file )
@@ -2379,6 +2434,21 @@ class Gen
 		return( $v );
 	}
 
+	const VALTOARRKEY_NULL = '';
+	const VALTOARRKEY_FALSE = 0;
+	const VALTOARRKEY_TRUE = 1;
+
+	static function ValToArrKey( $v )
+	{
+		if( $v === null )
+			$v = Gen::VALTOARRKEY_NULL;
+		else if( $v === false )
+			$v = Gen::VALTOARRKEY_FALSE;
+		else if( $v === true )
+			$v = Gen::VALTOARRKEY_TRUE;
+		return( $v );
+	}
+
 	static function FileMTime( $file )
 	{
 		return( @file_exists( $file ) ? @filemtime( $file ) : false );
@@ -2417,6 +2487,8 @@ class Gen
 
 	static private $_lastErrDscSkip;
 	static private $_lastErrDsc = null;
+	static private $_aLastWarnDsc = null;
+
 	static private $_fnGetTmpDir = null;
 }
 
@@ -4129,7 +4201,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.32.2';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.33';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 
@@ -5650,18 +5722,30 @@ class Wp
 			return( Gen::E_FAIL );
 
 		if( !is_writable( $file ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileWriteErr_%1$s', 'Common', array( $file ) ) );
 		    return( Gen::E_ACCESS_DENIED );
+		}
 
 		$cont = @file_get_contents( $file );
 		if( !$cont )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileReadErr_%1$s', 'Common', array( $file ) ) );
 			return( Gen::E_FAIL );
+		}
 
 		$hr = Wp::Config_SetBlockEx( $cont, $id, $content );
 		if( Gen::HrFail( $hr ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileReadErr_%1$s', 'Common', array( $file ) ) );
 			return( $hr );
+		}
 
 		if( !is_integer( file_put_contents( $file, $cont, LOCK_EX ) ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileModifyErr_%1$s', 'Common', array( $file ) ) );
 			return( Gen::E_FAIL );
+		}
 
 		return( Gen::S_OK );
 	}
@@ -7375,20 +7459,32 @@ class Wp
 	static function Cfg_SetDefineValEx( $file, $name, $val )
 	{
 		if( !file_exists( $file ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileNotFound_%1$s', 'Common', array( $file ) ) );
 			return( Gen::E_NOT_FOUND );
+		}
 
 		if( !is_writable( $file ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileWriteErr_%1$s', 'Common', array( $file ) ) );
 			return( Gen::E_ACCESS_DENIED );
+		}
 
 		$fileContent = file_get_contents( $file );
 		if( !$fileContent )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileReadErr_%1$s', 'Common', array( $file ) ) );
 			return( Gen::E_ACCESS_DENIED );
+		}
 
 		if( !self::_Cfg_SetDefineValEx( $fileContent, $name, $val ) )
 			return( Gen::S_FALSE );
 
 		if( !is_integer( file_put_contents( $file, $fileContent, LOCK_EX ) ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileModifyErr_%1$s', 'Common', array( $file ) ) );
 			return( Gen::E_FAIL );
+		}
 
 		return( Gen::S_OK );
 	}

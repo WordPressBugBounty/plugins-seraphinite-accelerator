@@ -7,20 +7,25 @@ if( !defined( 'ABSPATH' ) )
 
 function _CacheStdHdrs( $allowExtCache, $ctxCache, $settCache )
 {
-	if( $allowExtCache && ( $ctxCache -> viewCompatId || $ctxCache -> isUserSess || !($settCache[ 'srv' ]??null) ) )
-		$allowExtCache = false;
+	if( $allowExtCache )
+	{
+		if( $ctxCache -> viewCompatId || $ctxCache -> isUserSess )
+			$allowExtCache = false;
+		else
+			$allowExtCache = ($settCache[ 'srv' ]??null);
+	}
 
 	if( $allowExtCache )
 	{
 		@header( 'Cache-Control: public, max-age=' . Gen::GetArrField( $settCache, array( 'srvShrdTtl' ), 3600 ) . ', s-maxage=' . Gen::GetArrField( $settCache, array( 'srvShrdTtl' ), 3600 ) );
 	}
-	else
+	else if( $allowExtCache !== null )
 	{
 		@header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
 		@header( 'Pragma: no-cache' );
+		@header( 'Expires: Wed, 11 Jan 1984 05:00:00 GMT' );
 	}
 
-	@header( 'Expires: Wed, 11 Jan 1984 05:00:00 GMT' );
 	@header( 'Content-Type: text/html; charset=UTF-8' );
 	@header( 'Vary: Accept-Encoding', false );
 }
@@ -66,7 +71,7 @@ function _ProcessOutHdrTrace( $sett, $bHdr, $bLog, $state, $data = null, $dscFil
 		}
 
 	if( $bHdr )
-		@header( 'X-Seraph-Accel-Cache: 2.32.2;' . $debugInfo );
+		@header( 'X-Seraph-Accel-Cache: 2.33;' . $debugInfo );
 
 	if( $bLog )
 	{
@@ -975,7 +980,7 @@ function _CbContentFinishEx( $content, $urlCur = null, $serverArgs = null )
 	CacheAdditional_UpdateCurUrl( $settCache, true, $urlCur );
 
 	if( $seraph_accel_g_prepPrms !== null )
-		ProcessCtlData_Update( ($seraph_accel_g_prepPrms[ 'pc' ]??null), array_merge( array( 'finish' => true, 'warns' => LastWarnDscs_Get() ), ($sett[ 'debugInfo' ]??null) ? array( 'infos' => array( LocId::Pack( 'ProcStat' ) => PackKvArrInfo( ($seraph_accel_g_ctxProcess[ 'stat' ]??null) ), LocId::Pack( 'SrvArgs' ) => PackKvArrInfo( $serverArgs ) ) ) : array() ), false, false );
+		ProcessCtlData_Update( ($seraph_accel_g_prepPrms[ 'pc' ]??null), array_merge( array( 'finish' => true, 'warns' => Gen::LastWarnDscs_Get() ), ($sett[ 'debugInfo' ]??null) ? array( 'infos' => array( LocId::Pack( 'ProcStat' ) => PackKvArrInfo( ($seraph_accel_g_ctxProcess[ 'stat' ]??null) ), LocId::Pack( 'SrvArgs' ) => PackKvArrInfo( $serverArgs ) ) ) : array() ), false, false );
 
 	if( $seraph_accel_g_noFo )
 		return( '' );
@@ -995,7 +1000,7 @@ function GetCacheViewId( $ctxCache, $settCache, $userAgent, $path, $pathOrig, &$
 	if( ($settCache[ 'normAgent' ]??null) )
 	{
 		$_SERVER[ 'SERAPH_ACCEL_ORIG_USER_AGENT' ] = ($_SERVER[ 'HTTP_USER_AGENT' ]??'');
-		$_SERVER[ 'HTTP_USER_AGENT' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2';
+		$_SERVER[ 'HTTP_USER_AGENT' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33';
 	}
 
 	if( ($settCache[ 'views' ]??null) )
@@ -1029,7 +1034,7 @@ function GetCacheViewId( $ctxCache, $settCache, $userAgent, $path, $pathOrig, &$
 			{
 				foreach( $args as $argKey => $argVal )
 				{
-					if( strpos( $argKey, $a ) === 0 )
+					if( Gen::StrIStartsWith( $argKey, $a ) )
 					{
 						$ctxCache -> viewStateId .= $argKey . $argVal;
 						unset( $args[ $argKey ] );

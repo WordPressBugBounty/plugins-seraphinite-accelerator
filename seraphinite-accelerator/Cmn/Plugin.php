@@ -107,6 +107,32 @@ class PluginOptions
 		return( $hr );
 	}
 
+	static function Reset( $ver, $name, $cbNs = '', $data = null )
+	{
+		if( $data )
+		{
+			PluginOptions::CacheClear( $name );
+			$data = PluginOptions::Get( $ver, $name, $cbNs, $data );
+
+			$dataPrev = null;
+		}
+		else
+		{
+			$data = Gen::CallFunc( $cbNs . 'OnOptGetDef_' . $name );
+			if( !is_array( $data ) )
+				$data = array();
+
+			$dataPrev = PluginOptions::Get( $ver, $name, $cbNs );
+		}
+
+		$hr = Gen::S_OK;
+		$hr = Gen::HrAccom( $hr, Gen::CallFunc( $cbNs . 'OnOptResetPrep_' . $name, array( &$data, $dataPrev ) ) );
+		$hr = Gen::HrAccom( $hr, PluginOptions::Set( $ver, $name, $data, $cbNs ) );
+		if( Gen::HrSucc( $hr ) )
+			$hr = Gen::HrAccom( $hr, Gen::CallFunc( $cbNs . 'OnOptReset_' . $name ) );
+		return( $hr );
+	}
+
 	static function CacheClear( $name )
 	{
 		Gen::SetArrField( self::$_cache, array( PluginOptions::GetMultiSitePrefix(), $name ), null );
@@ -316,7 +342,7 @@ class PluginRmtCfg
 			$args[ 'epid' ] = Wp::GetSiteId();
 			$args[ 'id' ] = 'wordpress-accelerator';
 			$args[ 'name' ] = 'Accelerator';
-			$args[ 'v' ] = '2.32.2';
+			$args[ 'v' ] = '2.33';
 			$args[ 'pk' ] = 'Base';
 			$args[ 'cfg' ] = '';
 			$args[ 'loc' ] = Wp::GetLocale();
@@ -338,11 +364,11 @@ class PluginRmtCfg
 		if( $lastCheckPackage === null && $lastCheckVer !== null )
 			$lastCheckPackage = 'Base';
 
-		if( $lastCheckVer !== '2.32.2' || $lastCheckPackage !== 'Base' )
+		if( $lastCheckVer !== '2.33' || $lastCheckPackage !== 'Base' )
 		{
 			$state = Plugin::StateGet();
 
-			if( $lastCheckVer !== '2.32.2' && !isset( $state[ 'changeVerCheck' ] ) )
+			if( $lastCheckVer !== '2.33' && !isset( $state[ 'changeVerCheck' ] ) )
 			{
 				$state[ 'changeVerCheck' ] = $lastCheckVer !== null ? $lastCheckVer : '';
 				Plugin::StateSet( $state );
@@ -359,7 +385,7 @@ class PluginRmtCfg
 
 		if( !$bForce )
 		{
-			if( $bFirstTimeOnly && $lastCheckVer == '2.32.2' )
+			if( $bFirstTimeOnly && $lastCheckVer == '2.33' )
 				return( Gen::S_FALSE );
 
 			$lastUpdTime = ($data[ 'updTime' ]??null);
@@ -378,7 +404,7 @@ class PluginRmtCfg
 			$args[ 'epid' ] = Wp::GetSiteId();
 			$args[ 'id' ] = 'wordpress-accelerator';
 			$args[ 'name' ] = 'Accelerator';
-			$args[ 'v' ] = '2.32.2';
+			$args[ 'v' ] = '2.33';
 			$args[ 'pk' ] = 'Base';
 			$args[ 'cfg' ] = '';
 			$args[ 'loc' ] = Wp::GetLocale();
@@ -395,7 +421,7 @@ class PluginRmtCfg
 			if( $data[ 'mdfTime' ] >= $timeMdf )
 			{
 				$data[ 'updTime' ] = $curUpdTime;
-				$data[ 'plgVer' ] = '2.32.2';
+				$data[ 'plgVer' ] = '2.33';
 				$data[ 'plgPk' ] = 'Base';
 
 				$hr = PluginOptions::Set( self::STG_VER, self::STG_ID, $data, __CLASS__ . '::' );
@@ -412,7 +438,7 @@ class PluginRmtCfg
 
 		$data[ 'mdfTime' ] = $timeMdf;
 		$data[ 'updTime' ] = $curUpdTime;
-		$data[ 'plgVer' ] = '2.32.2';
+		$data[ 'plgVer' ] = '2.33';
 		$data[ 'plgPk' ] = 'Base';
 
 		if( $timeMdf )
@@ -532,7 +558,10 @@ class Plugin
 					if( $settingsOp )
 					{
 						if( $settingsOp == 'reset' )
-							Plugin::ReloadWithPostOpRes( array( 'settingsOp' => array( 'op' => $settingsOp, 'hr' => wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'reset' ) ? ( current_user_can( 'manage_options' ) ? Plugin::SettReset() : Gen::E_ACCESS_DENIED ) : Gen::E_CONTEXT_EXPIRED ) ) );
+						{
+							$hr = wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'reset' ) ? ( current_user_can( 'manage_options' ) ? Plugin::SettReset() : Gen::E_ACCESS_DENIED ) : Gen::E_CONTEXT_EXPIRED;
+							Plugin::ReloadWithPostOpRes( array( 'settingsOp' => array( 'op' => 'reset', 'hr' => $hr, 'errDscs' => Gen::HrAccom_GetErrDscs() ) ) );
+						}
 						exit;
 					}
 				}
@@ -545,13 +574,9 @@ class Plugin
 					if( $settingsOp )
 					{
 						if( $settingsOp[ 'op' ] == 'reset' )
-						{
-							$hr = $settingsOp[ 'hr' ];
-							if( $hr == Gen::S_OK )
-								echo( Ui::BannerMsg( Ui::MsgSucc, esc_html_x( 'ResetSuccInfo', 'admin.Common_Settings', 'seraphinite-accelerator' ), Ui::MsgOptDismissible ) );
-							else
-								echo( Ui::BannerMsg( Ui::MsgErr, sprintf( esc_html_x( 'ResetErrInfo_%1$s', 'admin.Common_Settings', 'seraphinite-accelerator' ), Plugin::GetErrorDescr( $hr ) ), Ui::MsgOptDismissible ) );
-						}
+							echo( Plugin::Sett_SaveResultBannerMsg( true, $settingsOp[ 'hr' ], ($settingsOp[ 'errDscs' ]??null), Ui::MsgOptDismissible ) );
+						else if( $settingsOp[ 'op' ] == 'save' )
+							echo( Plugin::Sett_SaveResultBannerMsg( false, $settingsOp[ 'hr' ], ($settingsOp[ 'errDscs' ]??null), Ui::MsgOptDismissible ) );
 					}
 				}
 			);
@@ -733,7 +758,10 @@ class Plugin
 	{
 		if( $redir === null )
 			$redir = wp_get_referer();
-		return( add_query_arg( array( 'seraph_accel_postOpsRes' => rawurlencode( base64_encode( json_encode( $res ) ) ) ), $redir ) );
+
+		$opsResId = microtime();
+		Plugin::StateUpdateFlds( array( '_postOpsRes:' . $opsResId => $res ) );
+		return( add_query_arg( array( 'seraph_accel_postOpsRes' => rawurlencode( $opsResId ) ), $redir ) );
 	}
 
 	static function ReloadWithPostOpRes( $res, $redir = null )
@@ -1667,6 +1695,19 @@ class Plugin
 		esc_html_x( 'Start', 'admin.Common', 'seraphinite-accelerator' );
 
 		esc_html_x( 'HumanTimeDiffDigitbefore_%1$s%2$s', 'admin.Common', 'seraphinite-accelerator' );
+	}
+
+	static function MsgUnpackLocIds( $v )
+	{
+		return( LocId::UnPack( $v,
+			function( $id, $comp )
+			{
+				$txt = _x( $id, 'admin.' . ( $comp ? ( $comp . '_' ) : '' ) . 'Msg', 'seraphinite-accelerator' );
+				if( !$txt || $txt == $id )
+					$txt = _x( $id, $comp, 'seraphinite-accelerator' );
+				return( $txt );
+			}
+		) );
 
 		esc_html_x( 'FuncBlocked_%1$s', 'admin.Common_Msg', 'seraphinite-accelerator' );
 		esc_html_x( 'ExecErr_%1$s', 'admin.Common_Msg', 'seraphinite-accelerator' );
@@ -1701,10 +1742,10 @@ class Plugin
 		$rmtCfg = PluginRmtCfg::Get();
 
 		$urlProductInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlProductInfo' );
-		$urlAboutPluginImg = file_exists( __DIR__ . '/../Images/ProductLogo.png' ) ? add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( '../Images/ProductLogo.png', __FILE__ ) ) : null;
+		$urlAboutPluginImg = file_exists( __DIR__ . '/../Images/ProductLogo.png' ) ? add_query_arg( array( 'v' => '2.33' ), Plugin::FileUri( '../Images/ProductLogo.png', __FILE__ ) ) : null;
 		$urlAboutPluginDocs = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlProductDocs' );
 		$urlAboutPluginSupport = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlProductSupport' );
-		$url3rdPartySoft = file_exists( __DIR__ . '/../third-party-software.html' ) ? add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( '../third-party-software.html', __FILE__ ) ) : null;
+		$url3rdPartySoft = file_exists( __DIR__ . '/../third-party-software.html' ) ? add_query_arg( array( 'v' => '2.33' ), Plugin::FileUri( '../third-party-software.html', __FILE__ ) ) : null;
 
 		$urlEula = null;
 
@@ -1713,7 +1754,7 @@ class Plugin
 		$res .= Ui::Tag( 'p' );
 
 		{
-			$version = esc_html( '2.32.2' );
+			$version = esc_html( '2.33' );
 
 			$res .= Ui::TagOpen( 'div' );
 
@@ -1762,7 +1803,7 @@ class Plugin
 	{
 		$rmtCfg = PluginRmtCfg::Get();
 
-		$urlAboutUsLogoImg = file_exists( __DIR__ . '/../Images/VendorLogo.png' ) ? add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( '../Images/VendorLogo.png', __FILE__ ) ) : null;
+		$urlAboutUsLogoImg = file_exists( __DIR__ . '/../Images/VendorLogo.png' ) ? add_query_arg( array( 'v' => '2.33' ), Plugin::FileUri( '../Images/VendorLogo.png', __FILE__ ) ) : null;
 		$urlMorePlugins = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlMorePlugins' );
 		$urlMoreInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlMain' );
 
@@ -1879,7 +1920,7 @@ class Plugin
 		$urlAct = add_query_arg( array( 'action' => 'seraph_accel_act', 'fn' => '' ), get_admin_url( NULL, 'admin-ajax.php' ) );
 
 		$res .=
-			Ui::Button( esc_html( Wp::GetLocString( 'Restore' ) ), false, null, null, 'button', array( 'class' => 'ctlSpaceAfter ctlSpaceVAfter', 'style' => array( 'min-width' => '7em' ), 'onclick' => 'if(confirm("' . esc_html_x( 'RestoreConfirm', 'admin.Common_Settings', 'seraphinite-accelerator' ) . '"))window.location.href="' . add_query_arg( array( 'seraph_accel_settingsOp' => 'reset', '_' => time() , '_wpnonce' => wp_create_nonce( 'reset' ) ), esc_url( $_SERVER[ 'REQUEST_URI' ] ) ) . '"' ) ) .
+			Ui::Button( esc_html( Wp::GetLocString( 'Restore' ) ), false, null, null, 'button', array( 'class' => 'ctlSpaceAfter ctlSpaceVAfter', 'style' => array( 'min-width' => '7em' ), 'onclick' => 'if(confirm("' . esc_html_x( 'RestoreConfirm', 'admin.Common_Settings', 'seraphinite-accelerator' ) . '"))window.location.href="' . add_query_arg( array( 'seraph_accel_settingsOp' => 'reset', '_' => time() , '_wpnonce' => wp_create_nonce( 'reset' ) ), esc_url( $_SERVER[ 'REQUEST_URI' ], null, 'display-eschtml-late' ) ) . '"' ) ) .
 			Ui::Button( esc_html( Wp::GetLocString( 'Import' ) ), false, null, null, 'button', array( 'class' => 'ctlSpaceAfter ctlSpaceVAfter', 'style' => array( 'min-width' => '7em' ), 'onclick' => 'jQuery("#seraph_accel_settings_import_file").trigger("click")' ) ) .
 			Ui::Button( esc_html( Wp::GetLocString( 'Export' ) ), false, null, null, 'button', array( 'class' => 'ctlSpaceAfter ctlSpaceVAfter', 'style' => array( 'min-width' => '7em' ), 'onclick' => 'seraph_accel.PluginAdmin.SettExport(this,"' . $urlAct . '","' . wp_create_nonce( 'export' ) . '")' ) ) .
 			Ui::Spinner( false, array( 'class' => 'ctlSpaceAfter', 'style' => array( 'display' => 'none' ) ) ) .
@@ -1902,15 +1943,19 @@ class Plugin
 		esc_html_x( 'TitleWiz', 'admin.Common_Settings', 'seraphinite-accelerator' );
 	}
 
-	static function Sett_SaveResultBannerMsg( $hr, $opts = 0, $attrs = null, $errorCtxAlt = null )
+	static function Sett_SaveResultBannerMsg( $reset, $hr, $errDscs, $opts = 0, $attrs = null, $errorCtxAlt = null )
 	{
 		if( $hr == Gen::S_OK || $hr == Gen::S_FALSE )
-			return( Ui::BannerMsg( Ui::MsgSucc, esc_html_x( 'SaveSuccInfo', 'admin.Common_Settings', 'seraphinite-accelerator' ), $opts, $attrs ) );
+			return( Ui::BannerMsg( Ui::MsgSucc, $reset ? esc_html_x( 'ResetSuccInfo', 'admin.Common_Settings', 'seraphinite-accelerator' ) : esc_html_x( 'SaveSuccInfo', 'admin.Common_Settings', 'seraphinite-accelerator' ), $opts, $attrs ) );
+
+		if( $errDscs && is_array( $errDscs ) )
+			$errDsc = Ui::Tag( 'div', Gen::StrReplaceKeyed( array( "\r" => '', "\n" => '<br>', "\t" => '&#9;', " " => '&nbsp;' ), Ui::Tag( 'ul', implode( '', array_map( function( $v ) { return( Ui::Tag( 'li', Ui::EscHtml( Plugin::MsgUnpackLocIds( $v ) ) ) ); }, $errDscs ) ) ) ), array( 'class' => array( 'seraph_accel_textarea' ), 'style' => array( 'overflow' => 'scroll', 'height' => '5em', 'min-height' => '5em', 'max-height' => '20em', 'resize' => 'vertical' ) ) );
+		else
+			$errDsc = Ui::EscHtml( Plugin::GetErrorDescr( $hr, $errorCtxAlt, Gen::HrSucc( $hr ) ) );
 
 		if( Gen::HrSucc( $hr ) )
-			return( Ui::BannerMsg( Ui::MsgWarn, sprintf( esc_html_x( 'SaveWarnInfo_%1$s', 'admin.Common_Settings', 'seraphinite-accelerator' ), Plugin::GetErrorDescr( $hr, $errorCtxAlt, true ) ), $opts, $attrs ) );
-
-		return( Ui::BannerMsg( Ui::MsgErr, sprintf( esc_html_x( 'SaveErrInfo_%1$s', 'admin.Common_Settings', 'seraphinite-accelerator' ), Plugin::GetErrorDescr( $hr, $errorCtxAlt ) ), $opts, $attrs ) );
+			return( Ui::BannerMsg( Ui::MsgWarn, sprintf( $reset ? esc_html_x( 'ResetWarnInfo_%1$s', 'admin.Common_Settings', 'seraphinite-accelerator' ) : esc_html_x( 'SaveWarnInfo_%1$s', 'admin.Common_Settings', 'seraphinite-accelerator' ), $errDsc ), $opts, $attrs ) );
+		return( Ui::BannerMsg( Ui::MsgErr, sprintf( $reset ? esc_html_x( 'ResetErrInfo_%1$s', 'admin.Common_Settings', 'seraphinite-accelerator' ) : esc_html_x( 'SaveErrInfo_%1$s', 'admin.Common_Settings', 'seraphinite-accelerator' ), $errDsc ), $opts, $attrs ) );
 	}
 
 	static function SettGet( $settRawExt = null, $clearCache = false )
@@ -1970,10 +2015,10 @@ class Plugin
 		return( PluginOptions::CacheClear( 'Sett' ) );
 	}
 
-	static function SettReset()
+	static function SettReset( $data = null )
 	{
 
-		return( PluginOptions::Del( 'Sett', 'seraph_accel\\' ) );
+		return( PluginOptions::Reset( PLUGIN_SETT_VER, 'Sett', 'seraph_accel\\', $data ) );
 	}
 
 	static function DataGet( $dataRawExt = null )
@@ -1984,6 +2029,11 @@ class Plugin
 	static function DataSet( $data )
 	{
 		return( PluginOptions::Set( PLUGIN_DATA_VER, 'Data', $data, 'seraph_accel\\' ) );
+	}
+
+	static function DataUpdateFlds( array $fields )
+	{
+		return( Plugin::DataSet( self::_UpdateFlds( Plugin::DataGet(), $fields ) ) );
 	}
 
 	static function StateGet()
@@ -1998,17 +2048,20 @@ class Plugin
 
 	static function StateUpdateFlds( array $fields )
 	{
-		$state = Plugin::StateGet();
+		return( Plugin::StateSet( self::_UpdateFlds( Plugin::StateGet(), $fields ) ) );
+	}
 
+	static private function _UpdateFlds( array $a, array $fields )
+	{
 		foreach( $fields as $id => $val )
 		{
 			if( $val === null )
-				unset( $state[ $id ] );
+				unset( $a[ $id ] );
 			else
-				$state[ $id ] = $val;
+				$a[ $id ] = $val;
 		}
 
-		return( Plugin::StateSet( $state ) );
+		return( $a );
 	}
 
 	static function PostSettGet( $postId, $cbType = 'Post' )
@@ -2214,18 +2267,10 @@ class Plugin
 		$data = file_get_contents( 'php://input' );
 		$data = @json_decode( $data, true );
 		if( !$data || ($data[ 't' ]??null) != 'mdl:seraph_accel' )
-			return( false );
+			return( Gen::E_INVALIDARG );
 
 		unset( $data[ 't' ] );
-
-		Plugin::SettCacheClear();
-		$sett = Plugin::SettGet( $data );
-
-		if( !isset( $sett[ PluginOptions::VERPREV ] ) )
-			$sett[ PluginOptions::VERPREV ] = PLUGIN_SETT_VER;
-
-		Plugin::SettSet( $sett );
-		return( true );
+		return( Plugin::SettReset( $data ) );
 	}
 
 	static private function _Sett_Export()
@@ -2316,7 +2361,7 @@ class Plugin
 				return( null );
 
 			$verFrom = self::_PrevVer_GetInt( $plgVerPrev );
-			$verTo = self::_PrevVer_GetInt( '2.32.2' );
+			$verTo = self::_PrevVer_GetInt( '2.33' );
 			if( $verTo < $verFrom )
 				list( $verTo, $verFrom ) = array( $verFrom, $verTo );
 
@@ -2441,7 +2486,7 @@ class Plugin
 			if( (self::$g_aAlreadyIncludedObj[ 'css' ][ $id ]??null) )
 				continue;
 
-			wp_enqueue_style( Plugin::CmnScriptId( $id ), add_query_arg( Plugin::GetFileUrlPackageParams(), $fileUrl . '/' . $id . '.css' ), array(), '2.32.2' );
+			wp_enqueue_style( Plugin::CmnScriptId( $id ), $fileUrl . '/' . $id . '.css', array(), Plugin::GetFileUrlVerPackageParams( '2.33' ) );
 
 			self::$g_aAlreadyIncludedObj[ 'css' ][ $id ] = true;
 		}
@@ -2508,7 +2553,7 @@ class Plugin
 
 			$scrHndId = Plugin::CmnScriptId( $id );
 
-			wp_register_script( $scrHndId, add_query_arg( Plugin::GetFileUrlPackageParams(), $fileUrl . '/' . $id . '.js' ), $deps, '2.32.2' );
+			wp_register_script( $scrHndId, $fileUrl . '/' . $id . '.js', $deps, Plugin::GetFileUrlVerPackageParams( '2.33' ) );
 			if( $id == 'Gen' )
 				Plugin::Loc_ScriptLoad( $scrHndId );
 			wp_enqueue_script( $scrHndId );
@@ -2522,14 +2567,14 @@ class Plugin
 		return( $res );
 	}
 
-	static function GetFileUrlPackageParams( $prms = null )
+	static function GetFileUrlVerPackageParams( $v, $prms = null )
 	{
 		if( !$prms )
 			$prms = array();
 
-		$prms[ 'pk' ] = 'Base';
+		$prms[] = 'Base';
 
-		return( $prms );
+		return( $v . '.' . implode( '.', $prms ) );
 	}
 
 	static function FileUrl( $path = null, $plugin = null )
@@ -2664,10 +2709,10 @@ class Plugin
 				$hr = Gen::E_ACCESS_DENIED;
 			else if( !wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'import' ) )
 				$hr = Gen::E_CONTEXT_EXPIRED;
-			else if( !self::_Sett_Import() )
-				$hr = Gen::E_FAIL;
+			else
+				$hr = self::_Sett_Import();
 
-			echo( Wp::SanitizeUrl( Plugin::ReloadWithPostOpResEx( array( 'saveSettings' => $hr ), $redir ) ) );
+			echo( Wp::SanitizeUrl( Plugin::ReloadWithPostOpResEx( array( 'settingsOp' => array( 'op' => 'save', 'hr' => $hr, 'errDscs' => Gen::HrAccom_GetErrDscs() ) ), $redir ) ) );
 			exit();
 			break;
 
@@ -2740,7 +2785,15 @@ class Plugin
 	{
 		$opsRes = Wp::SanitizeTextData( ($_REQUEST[ 'seraph_accel_postOpsRes' ]??null) );
 		if( !empty( $opsRes ) )
-			$opsRes = @json_decode( base64_decode( stripslashes( $opsRes ) ), true );
+		{
+			$opsResId = '_postOpsRes:' . $opsRes;
+
+			$opsRes = Gen::GetArrField( Plugin::StateGet(), array( $opsResId ) );
+			if( $opsRes )
+				Plugin::StateUpdateFlds( array( $opsResId => null ) );
+
+			unset( $opsResId );
+		}
 
 		$rmtCfg = PluginRmtCfg::Get();
 
@@ -2964,7 +3017,7 @@ class Plugin
 
 							var sendDataUrl = "<?php echo( Gen::GetArrField( $rmtCfg, 'Questionnaires.SendAnswerUrlTpl' ) ); ?>";
 							sendDataUrl = sendDataUrl.replace( "{EndPointId}",					encodeURI( "<?php echo( Wp::GetSiteId() ); ?>" ) );
-							sendDataUrl = sendDataUrl.replace( "{PluginVersion}",				encodeURI( "2.32.2" ) );
+							sendDataUrl = sendDataUrl.replace( "{PluginVersion}",				encodeURI( "2.33" ) );
 							sendDataUrl = sendDataUrl.replace( "{PluginMode}",					encodeURI( "base" ) );
 							sendDataUrl = sendDataUrl.replace( "{PluginPackage}",				encodeURI( "Base" ) );
 							sendDataUrl = sendDataUrl.replace( "{QuestionnaireId}",				encodeURI( "<?php echo( ($q[ 'id' ]??null) ); ?>" ) );

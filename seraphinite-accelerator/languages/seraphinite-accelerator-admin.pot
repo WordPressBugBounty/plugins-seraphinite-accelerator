@@ -6,14 +6,14 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"#-#-#-#-#  cmn.admin.pot (seraphinite-accelerator 2.32.2)  #-#-#-#-#\n"
-"Project-Id-Version: seraphinite-accelerator 2.32.2\n"
+"#-#-#-#-#  cmn.admin.pot (seraphinite-accelerator 2.33)  #-#-#-#-#\n"
+"Project-Id-Version: seraphinite-accelerator 2.33\n"
 "Report-Msgid-Bugs-To: support@s-sols.com\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"#-#-#-#-#  main.admin.pot (seraphinite-accelerator 2.32.2)  #-#-#-#-#\n"
-"Project-Id-Version: seraphinite-accelerator 2.32.2\n"
+"#-#-#-#-#  main.admin.pot (seraphinite-accelerator 2.33)  #-#-#-#-#\n"
+"Project-Id-Version: seraphinite-accelerator 2.33\n"
 "Report-Msgid-Bugs-To: support@s-sols.com\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -70,17 +70,6 @@ msgstr ""
 #, php-format
 msgctxt "admin.ErrDescr_Common"
 msgid "Def_%08X"
-msgstr ""
-
-# The settings have been restored successfully to their defaults.
-msgctxt "admin.Common_Settings"
-msgid "ResetSuccInfo"
-msgstr ""
-
-# The settings have not been restored: %1$s
-#, php-format
-msgctxt "admin.Common_Settings"
-msgid "ResetErrInfo_%1$s"
 msgstr ""
 
 # Documentation
@@ -148,6 +137,18 @@ msgstr ""
 # It really improves the plugin.
 msgctxt "admin.Common_RateIt"
 msgid "Info_P2"
+msgstr ""
+
+# Accept the End-User License Agreement
+msgctxt "admin.Common_Eula"
+msgid "AcceptBtn"
+msgstr ""
+
+# Please, accept the new %1$sEnd-User License Agreement%2$s. By pressing "%3$s" button you are agreeing with it.
+#. translators: 1,2 - link tags; 3 - button name.
+#, php-format
+msgctxt "admin.Common_Eula"
+msgid "AcceptInfo_%1$s%2$s%3$s"
 msgstr ""
 
 # %1$s: %2$s
@@ -435,15 +436,32 @@ msgctxt "admin.Common_Settings"
 msgid "TitleWiz"
 msgstr ""
 
+# The settings have been restored to their defaults successfully.
+msgctxt "admin.Common_Settings"
+msgid "ResetSuccInfo"
+msgstr ""
+
 # The settings have been saved successfully.
 msgctxt "admin.Common_Settings"
 msgid "SaveSuccInfo"
+msgstr ""
+
+# The settings have been partially restored: %1$s
+#, php-format
+msgctxt "admin.Common_Settings"
+msgid "ResetWarnInfo_%1$s"
 msgstr ""
 
 # The settings have been partially saved: %1$s
 #, php-format
 msgctxt "admin.Common_Settings"
 msgid "SaveWarnInfo_%1$s"
+msgstr ""
+
+# The settings have not been restored: %1$s
+#, php-format
+msgctxt "admin.Common_Settings"
+msgid "ResetErrInfo_%1$s"
 msgstr ""
 
 # The settings have not been saved: %1$s
@@ -476,18 +494,6 @@ msgstr ""
 # Postpone
 msgctxt "admin.Common_RateIt"
 msgid "PostponeBtn"
-msgstr ""
-
-# Accept the End-User License Agreement
-msgctxt "admin.Common_Eula"
-msgid "AcceptBtn"
-msgstr ""
-
-# Please, accept the new %1$sEnd-User License Agreement%2$s. By pressing "%3$s" button you are agreeing with it.
-#. translators: 1,2 - link tags; 3 - button name.
-#, php-format
-msgctxt "admin.Common_Eula"
-msgid "AcceptInfo_%1$s%2$s%3$s"
 msgstr ""
 
 # The context has expired and can no longer be used.
@@ -555,6 +561,7 @@ msgctxt "admin.Manage_Status"
 msgid "CleanupLbl"
 msgstr ""
 
+# CPU time usage:
 msgctxt "admin.Manage_Status"
 msgid "StatCpuLbl"
 msgstr ""
@@ -710,6 +717,7 @@ msgctxt "admin.Manage_Status"
 msgid "CleanUpRunningDscr"
 msgstr ""
 
+# %1$s second(s) for current hour, %2$s second(s) for current day, and %3$s second(s) for current month
 #, php-format
 msgctxt "admin.Manage_Status"
 msgid "StatCpu_%1$s%2$s%3$s"
@@ -784,6 +792,108 @@ msgstr ""
 # All languages
 msgctxt "admin.Manage_Operate"
 msgid "AllLangs"
+msgstr ""
+
+# Ended unexpectedly
+msgctxt "admin.Manage_Queue"
+msgid "ErrTerminated"
+msgstr ""
+
+# Probably, there is not enough memory or was external termination
+msgctxt "admin.Manage_Queue"
+msgid "ErrTerminatedDsc"
+msgstr ""
+
+# Maximum execution time exceeded
+msgctxt "admin.Manage_Queue"
+msgid "ErrTimeout"
+msgstr ""
+
+# Probably, PHP execution time should be increased
+msgctxt "admin.Manage_Queue"
+msgid "ErrTimeoutDsc"
+msgstr ""
+
+# Maximum waiting time exceeded
+msgctxt "admin.Manage_Queue"
+msgid "WarnTimeout"
+msgstr ""
+
+# Probably, remote optimization is busy
+msgctxt "admin.Manage_Queue"
+msgid "WarnTimeoutDsc"
+msgstr ""
+
+# Stopped
+msgctxt "admin.Manage_Queue"
+msgid "WarnAborted"
+msgstr ""
+
+# Not found
+msgctxt "admin.Manage_Queue"
+msgid "ErrNotFound"
+msgstr ""
+
+# Redirection
+msgctxt "admin.Manage_Queue"
+msgid "ErrRedir"
+msgstr ""
+
+# Redirection (temporary)
+msgctxt "admin.Manage_Queue"
+msgid "ErrRedirTmp"
+msgstr ""
+
+# Self-learning completion is needed
+msgctxt "admin.Manage_Queue"
+msgid "LearnNeeded"
+msgstr ""
+
+# Remote processing is not allowed
+msgctxt "admin.Manage_Queue"
+msgid "EngineRemoteAccessDenied"
+msgstr ""
+
+# Remote processing quota is reached
+msgctxt "admin.Manage_Queue"
+msgid "EngineRemoteQuotaReached"
+msgstr ""
+
+# Remote processing is busy
+msgctxt "admin.Manage_Queue"
+msgid "EngineRemoteBusy"
+msgstr ""
+
+# Processing CPU quota is reached
+msgctxt "admin.Manage_Queue"
+msgid "ProcQuotaReached"
+msgstr ""
+
+# Completed
+msgctxt "admin.Manage_Queue"
+msgid "StateOk"
+msgstr ""
+
+# Already optimized
+msgctxt "admin.Manage_Queue"
+msgid "StateSkipAlreadyProcessed"
+msgstr ""
+
+# Not changed
+msgctxt "admin.Manage_Queue"
+msgid "StateSkipNotChanged"
+msgstr ""
+
+# Skipped: %1$s
+#, php-format
+msgctxt "admin.Manage_Queue"
+msgid "StateSkip_%1$s"
+msgstr ""
+
+# Failed: %1$s
+#, php-format
+msgctxt "admin.Manage_Queue"
+msgid "StateErr_%1$s"
 msgstr ""
 
 # Such images' compression is not supported on current hosting configuration
@@ -919,108 +1029,6 @@ msgstr ""
 #, php-format
 msgctxt "admin.Msg"
 msgid "RemoteSiteGetDataErr_%1$s"
-msgstr ""
-
-# Ended unexpectedly
-msgctxt "admin.Manage_Queue"
-msgid "ErrTerminated"
-msgstr ""
-
-# Probably, there is not enough memory or was external termination
-msgctxt "admin.Manage_Queue"
-msgid "ErrTerminatedDsc"
-msgstr ""
-
-# Maximum execution time exceeded
-msgctxt "admin.Manage_Queue"
-msgid "ErrTimeout"
-msgstr ""
-
-# Probably, PHP execution time should be increased
-msgctxt "admin.Manage_Queue"
-msgid "ErrTimeoutDsc"
-msgstr ""
-
-# Maximum waiting time exceeded
-msgctxt "admin.Manage_Queue"
-msgid "WarnTimeout"
-msgstr ""
-
-# Probably, remote optimization is busy
-msgctxt "admin.Manage_Queue"
-msgid "WarnTimeoutDsc"
-msgstr ""
-
-# Stopped
-msgctxt "admin.Manage_Queue"
-msgid "WarnAborted"
-msgstr ""
-
-# Not found
-msgctxt "admin.Manage_Queue"
-msgid "ErrNotFound"
-msgstr ""
-
-# Redirection
-msgctxt "admin.Manage_Queue"
-msgid "ErrRedir"
-msgstr ""
-
-# Redirection (temporary)
-msgctxt "admin.Manage_Queue"
-msgid "ErrRedirTmp"
-msgstr ""
-
-# Self-learning completion is needed
-msgctxt "admin.Manage_Queue"
-msgid "LearnNeeded"
-msgstr ""
-
-# Remote processing is not allowed
-msgctxt "admin.Manage_Queue"
-msgid "EngineRemoteAccessDenied"
-msgstr ""
-
-# Remote processing quota is reached
-msgctxt "admin.Manage_Queue"
-msgid "EngineRemoteQuotaReached"
-msgstr ""
-
-# Remote processing is busy
-msgctxt "admin.Manage_Queue"
-msgid "EngineRemoteBusy"
-msgstr ""
-
-# Processing CPU quota is reached
-msgctxt "admin.Manage_Queue"
-msgid "ProcQuotaReached"
-msgstr ""
-
-# Completed
-msgctxt "admin.Manage_Queue"
-msgid "StateOk"
-msgstr ""
-
-# Already optimized
-msgctxt "admin.Manage_Queue"
-msgid "StateSkipAlreadyProcessed"
-msgstr ""
-
-# Not changed
-msgctxt "admin.Manage_Queue"
-msgid "StateSkipNotChanged"
-msgstr ""
-
-# Skipped: %1$s
-#, php-format
-msgctxt "admin.Manage_Queue"
-msgid "StateSkip_%1$s"
-msgstr ""
-
-# Failed: %1$s
-#, php-format
-msgctxt "admin.Manage_Queue"
-msgid "StateErr_%1$s"
 msgstr ""
 
 # Geo location
@@ -1777,7 +1785,19 @@ msgstr ""
 # Allow cache with time to live %1$s seconds
 #, php-format
 msgctxt "admin.Settings_Cache_Srv"
-msgid "SrvChk_%1$s"
+msgid "SrvChk_%1$s%2$s"
+msgstr ""
+
+msgctxt "admin.Settings_Cache_Srv_Ctl"
+msgid "NoSet"
+msgstr ""
+
+msgctxt "admin.Settings_Cache_Srv_Ctl"
+msgid "Deny"
+msgstr ""
+
+msgctxt "admin.Settings_Cache_Srv_Ctl"
+msgid "Allow"
 msgstr ""
 
 # Server and cloud cache updating
@@ -1839,6 +1859,11 @@ msgstr ""
 # Clear URLs cache by prefix
 msgctxt "admin.Settings_Cache_Srv_CloudFlare"
 msgid "UrlByPrfxChk"
+msgstr ""
+
+# Enable page caching (beta)
+msgctxt "admin.Settings_Cache_Srv_CloudFlare"
+msgid "CacheChk"
 msgstr ""
 
 # Sucuri

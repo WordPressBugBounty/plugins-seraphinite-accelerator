@@ -12,7 +12,7 @@ require_once( __DIR__ . '/Cmn/Db.php' );
 require_once( __DIR__ . '/Cmn/Img.php' );
 require_once( __DIR__ . '/Cmn/Plugin.php' );
 
-const PLUGIN_SETT_VER								= 210;
+const PLUGIN_SETT_VER								= 211;
 const PLUGIN_DATA_VER								= 1;
 const PLUGIN_EULA_VER								= 1;
 const QUEUE_DB_VER									= 4;
@@ -602,11 +602,6 @@ function OnOptRead_Sett( $sett, $verFrom )
 	if( $verFrom && $verFrom < 115 )
 	{
 		Gen::SetArrField( $sett, array( 'cache', 'lazyInvInitTmp' ), true );
-	}
-
-	if( $verFrom && $verFrom < 116 )
-	{
-		Gen::SetArrField( $sett, array( 'cache', 'ctxSkip' ), false );
 	}
 
 	if( $verFrom && $verFrom < 116 )
@@ -1351,7 +1346,70 @@ function OnOptRead_Sett( $sett, $verFrom )
 		Gen::SetArrField( $sett, array( 'contPr', 'quotaGlob' ), array( 'h' => array( 'c' => 0 ), 'd' => array( 'c' => 0 ), 'm' => array( 'c' => 0 ) ) );
 	}
 
+	if( $verFrom && $verFrom < 211 )
+	{
+		{
+			static $g_aUserAgentCaseSensitive = array(
+				'android' => 'Android', 'bada' => 'Bada', 'incognito' => 'Incognito', 'kindle' => 'Kindle', 'maemo' => 'Maemo', 'mobi' => 'Mobi', 'opera mini' => 'Opera Mini', 's8000' => 'S8000', 'series60' => 'Series60', 'ucbrowser' => 'UCBrowser', 'ucweb' => 'UCWEB', 'webmate' => 'WebMate', 'webos' => 'webOS',
+				'240x320' => '240x320', '2.0 mmp' => '2.0 MMP', '\bppc\b' => '@\\bPPC\\b@', 'alcatel' => 'Alcatel', 'amoi' => 'Amoi', 'asus' => 'ASUS', 'au-mic' => 'AU-MIC', 'audiovox' => 'Audiovox', 'avantgo' => 'AvantGo', 'benq' => 'BenQ', 'bird' => 'Bird', 'blackberry' => 'BlackBerry', 'blazer' => 'Blazer', 'cdm' => 'CDM', 'cellphone' => 'CellPhone', 'danger' => 'Danger', 'ddipocket' => 'DDIPOCKET', 'docomo' => 'DoCoMo', 'dopod' => 'Dopod', 'elaine/3.0' => 'Elaine/3.0', 'ericsson' => 'Ericsson', 'eudoraweb' => 'EudoraWeb', 'fly' => 'Fly', 'haier' => 'Haier', 'hiptop' => 'Hiptop', 'hp.ipaq' => 'HP.iPAQ', 'htc' => 'HTC', 'huawei' => 'Huawei', 'i-mobile' => 'i-mobile', 'iemobile' => 'IEMobile', 'iemobile/7' => 'IEMobile/7', 'iemobile/9' => 'IEMobile/9', 'j-phone' => 'J-PHONE', 'kddi' => 'KDDI', 'konka' => 'Konka', 'kwc' => 'KWC', 'kyocera/wx310k' => 'Kyocera/WX310K', 'lenovo' => 'Lenovo', 'lg' => 'LG', 'lg/u990' => 'LG/U990', 'lge vx' => 'LGE VX', 'midp' => 'MIDP', 'midp-2.0' => 'MIDP-2.0', 'mmef20' => 'MMEF20', 'mmp' => 'MMP', 'mobilephone' => 'MobilePhone', 'mot-v' => 'MOT-V', 'motorola' => 'Motorola', 'msie 10.0' => 'MSIE 10.0', 'netfront' => 'NetFront', 'newgen' => 'Newgen', 'newt' => 'NEWT', 'nintendo ds' => 'Nintendo DS', 'nintendo wii' => 'Nintendo Wii', 'nitro' => 'Nitro', 'nokia' => 'Nokia', 'novarra' => 'Novarra', 'o2' => 'O2', 'openweb' => 'OpenWeb', 'opera mobi' => 'Opera Mobi', 'opera.mobi' => 'Opera.Mobi', 'p160u' => 'P160U', 'palm' => 'Palm', 'panasonic' => 'Panasonic', 'pantech' => 'Pantech', 'pdxgw' => 'PDXGW', 'pg' => 'PG', 'philips' => 'Philips', 'phone' => 'Phone', 'playbook' => 'PlayBook', 'playstation portable' => 'PlayStation Portable', 'portalmmm' => 'portalmmm', 'proxinet' => 'ProxiNet', 'psp' => 'PSP', 'qtek' => 'Qtek', 'sagem' => 'Sagem', 'samsung' => 'Samsung', 'sanyo' => 'Sanyo', 'sch' => 'SCH', 'sch-i800' => 'SCH-I800', 'sec' => 'SEC', 'sendo' => 'Sendo', 'sgh' => 'SGH', 'sharp' => 'Sharp', 'sharp-tq-gx10' => 'SHARP-TQ-GX10', 'small' => 'Small', 'smartphone' => 'Smartphone', 'softbank' => 'SoftBank', 'sonyericsson' => 'SonyEricsson', 'sph' => 'SPH', 'symbian' => 'Symbian', 'symbian os' => 'Symbian OS', 'symbianos' => 'SymbianOS', 'toshiba' => 'Toshiba', 'treo' => 'Treo', 'ts21i-10' => 'TS21i-10', 'up.browser' => 'UP.Browser', 'up.link' => 'UP.Link', 'uts' => 'UTS', 'vertu' => 'Vertu', 'vodafone' => 'Vodafone', 'wap' => 'WAP', 'willcome' => 'WILLCOME', 'windows ce' => 'Windows CE', 'windows.ce' => 'Windows.CE', 'winwap' => 'WinWAP', 'xda' => 'Xda', 'xoom' => 'Xoom', 'zte' => 'ZTE',
+				'mobile' => 'Mobile', 'silk/' => 'Silk/'
+			);
+
+			$aViewsDeviceGrps = Gen::GetArrField( $sett, array( 'cache', 'viewsDeviceGrps' ), array() );
+			foreach( $aViewsDeviceGrps as &$viewsDeviceGrp )
+			{
+				foreach( Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) as $iAgent => $agentExpr )
+				{
+					$agentExprCs = ($g_aUserAgentCaseSensitive[ $agentExpr ]??null);
+					if( is_string( $agentExprCs ) )
+						$viewsDeviceGrp[ 'agents' ][ $iAgent ] = $agentExprCs;
+				}
+			}
+			unset( $viewsDeviceGrp );
+
+			Gen::SetArrField( $sett, array( 'cache', 'viewsDeviceGrps' ), $aViewsDeviceGrps );
+		}
+
+		Gen::SetArrField( $sett, array( 'cache', 'useTimeoutClnForWpNonce' ), ( int )Gen::GetArrField( $sett, array( 'cache', 'useTimeoutClnForWpNonce' ), false ) );
+
+		if( count( Gen::GetArrField( $sett, array( 'contPr', 'css', 'custom' ), array() ) ) > 7 )
+		{
+			$bCssRestore = true;
+			foreach( Gen::GetArrField( $sett, array( 'contPr', 'css', 'custom' ), array() ) as $id => $aCss )
+			{
+				$contCss = Gen::GetArrField( $aCss, array( 'data' ) );
+				if( strlen( $contCss ) )
+				{
+					$bCssRestore = false;
+					break;
+				}
+			}
+
+			if( $bCssRestore )
+			{
+				$settDef = OnOptGetDef_Sett();
+
+				foreach( Gen::GetArrField( $sett, array( 'contPr', 'css', 'custom' ), array() ) as $id => $aCss )
+				{
+					$contCssDef = Gen::GetArrField( $settDef, array( 'contPr', 'css', 'custom', $id, 'data' ), '' );
+					if( strlen( $contCssDef ) )
+						Gen::SetArrField( $sett, array( 'contPr', 'css', 'custom', $id, 'data' ), $contCssDef );
+				}
+			}
+		}
+	}
+
 	return( $sett );
+}
+
+function OnOptReset_Sett()
+{
+	$sett = Plugin::SettGet();
+
+	$hr = Gen::S_OK;
+	$hr = Gen::HrAccom( $hr, CacheInitEnv( Plugin::SettGetGlobal(), $sett ) );
+	$hr = Gen::HrAccom( $hr, CloudFlare_Update_CacheRule( $sett ) );
+	return( $hr );
 }
 
 function _UpdTokensArr( &$a, $aItem )
@@ -1468,7 +1526,7 @@ function OnOptGetDef_Sett()
 			'cntLen' => true,
 			'opAgentPostpone' => true,
 
-			'srv' => true,
+			'srv' => null,
 			'srvClr' => true,
 			'srvUpd' => false,
 			'srvUpdTimeout' => 5,
@@ -1483,6 +1541,7 @@ function OnOptGetDef_Sett()
 				'apiKey' => '',
 				'apiToken' => '',
 				'urlByPrfx' => true,
+				'cache' => false,
 			),
 			'nginx' => array(
 				'method'=> '3rdp',
@@ -1598,7 +1657,7 @@ function OnOptGetDef_Sett()
 			'ctxTimeoutCln' => 1 * 24 * 60,
 			'extObjTimeoutCln' => 0 * 1 * 60,
 			'autoClnPeriod' => 1 * 24 * 60,
-			'useTimeoutClnForWpNonce' => true,
+			'useTimeoutClnForWpNonce' => 2,
 
 			'encs' => array( '', 'gzip', 'deflate', 'compress' ),
 			'dataCompr' => array( 'deflate' ),
@@ -1674,21 +1733,21 @@ function OnOptGetDef_Sett()
 					'enable' => false,
 					'name' => '',
 					'id' => 'mobilehighres',
-					'agents' => array( 'android', 'bada', 'incognito',  'maemo', 'mobi', 'opera mini', 's8000', 'series60', 'ucbrowser', 'ucweb', 'webmate', 'webos', ),
+					'agents' => array( 'Android', 'Bada', 'Incognito',  'Maemo', 'Mobi', 'Opera Mini', 'S8000', 'Series60', 'UCBrowser', 'UCWEB', 'WebMate', 'webOS', ),
 				),
 
 				array(
 					'enable' => false,
 					'name' => '',
 					'id' => 'mobilelowres',
-					'agents' => array( '240x320', '2.0 mmp', '\bppc\b', 'alcatel', 'amoi', 'asus', 'au-mic', 'audiovox', 'avantgo', 'benq', 'bird', 'blackberry', 'blazer', 'cdm', 'cellphone', 'danger', 'ddipocket', 'docomo', 'dopod', 'elaine/3.0', 'ericsson', 'eudoraweb', 'fly', 'haier', 'hiptop', 'hp.ipaq', 'htc', 'huawei', 'i-mobile', 'iemobile', 'iemobile/7', 'iemobile/9', 'j-phone', 'kddi', 'konka', 'kwc', 'kyocera/wx310k', 'lenovo', 'lg', 'lg/u990', 'lge vx', 'midp', 'midp-2.0', 'mmef20', 'mmp', 'mobilephone', 'mot-v', 'motorola', 'msie 10.0', 'netfront', 'newgen', 'newt', 'nintendo ds', 'nintendo wii', 'nitro', 'nokia', 'novarra', 'o2', 'openweb', 'opera mobi', 'opera.mobi', 'p160u', 'palm', 'panasonic', 'pantech', 'pdxgw', 'pg', 'philips', 'phone', 'playbook', 'playstation portable', 'portalmmm', 'proxinet', 'psp', 'qtek', 'sagem', 'samsung', 'sanyo', 'sch', 'sch-i800', 'sec', 'sendo', 'sgh', 'sharp', 'sharp-tq-gx10', 'small', 'smartphone', 'softbank', 'sonyericsson', 'sph', 'symbian', 'symbian os', 'symbianos', 'toshiba', 'treo', 'ts21i-10', 'up.browser', 'up.link', 'uts', 'vertu', 'vodafone', 'wap', 'willcome', 'windows ce', 'windows.ce', 'winwap', 'xda', 'xoom', 'zte', ),
+					'agents' => array( '240x320', '2.0 MMP', '@\\bPPC\\b@', 'Alcatel', 'Amoi', 'ASUS', 'AU-MIC', 'Audiovox', 'AvantGo', 'BenQ', 'Bird', 'BlackBerry', 'Blazer', 'CDM', 'CellPhone', 'Danger', 'DDIPOCKET', 'DoCoMo', 'Dopod', 'Elaine/3.0', 'Ericsson', 'EudoraWeb', 'Fly', 'Haier', 'Hiptop', 'HP.iPAQ', 'HTC', 'Huawei', 'i-mobile', 'IEMobile', 'IEMobile/7', 'IEMobile/9', 'J-PHONE', 'KDDI', 'Konka', 'KWC', 'Kyocera/WX310K', 'Lenovo', 'LG', 'LG/U990', 'LGE VX', 'MIDP', 'MIDP-2.0', 'MMEF20', 'MMP', 'MobilePhone', 'MOT-V', 'Motorola', 'MSIE 10.0', 'NetFront', 'Newgen', 'NEWT', 'Nintendo DS', 'Nintendo Wii', 'Nitro', 'Nokia', 'Novarra', 'O2', 'OpenWeb', 'Opera Mobi', 'Opera.Mobi', 'P160U', 'Palm', 'Panasonic', 'Pantech', 'PDXGW', 'PG', 'Philips', 'Phone', 'PlayBook', 'PlayStation Portable', 'portalmmm', 'ProxiNet', 'PSP', 'Qtek', 'Sagem', 'Samsung', 'Sanyo', 'SCH', 'SCH-I800', 'SEC', 'Sendo', 'SGH', 'Sharp', 'SHARP-TQ-GX10', 'Small', 'Smartphone', 'SoftBank', 'SonyEricsson', 'SPH', 'Symbian', 'Symbian OS', 'SymbianOS', 'Toshiba', 'Treo', 'TS21i-10', 'UP.Browser', 'UP.Link', 'UTS', 'Vertu', 'Vodafone', 'WAP', 'WILLCOME', 'Windows CE', 'Windows.CE', 'WinWAP', 'Xda', 'Xoom', 'ZTE', ),
 				),
 
 				array(
 					'enable' => false,
 					'name' => '',
 					'id' => 'mobile',
-					'agents' => array( 'mobile', 'android', 'silk/',  'blackberry', 'opera mini', 'opera mobi', ),
+					'agents' => array( 'Mobile', 'Android', 'Silk/',  'BlackBerry', 'Opera Mini', 'Opera Mobi', ),
 				),
 			),
 
@@ -1879,7 +1938,7 @@ function OnOptGetDef_Sett()
 				),
 
 				'easy-digital-downloads' => array(
-					'enable' => true,
+					'enable' => false,
 					'name' => 'Easy Digital Downloads',
 					'cookies' => array(
 						'@^edd_items_in_cart$@ > 0 & @^PHPSESSID$@i',
@@ -1896,7 +1955,7 @@ function OnOptGetDef_Sett()
 				),
 
 				'wp-recall' => array(
-					'enable' => true,
+					'enable' => false,
 					'name' => 'WP-Recall',
 
 					'tables' => array(
@@ -3951,16 +4010,14 @@ function CheckPathInUriList( $a, $path, $pathOrig = null )
 		$matched = false;
 		foreach( ExprConditionsSet_Parse( $aa ) as $e )
 		{
-			$isRegExp = IsStrRegExp( $e[ 'expr' ] );
-
-			if( $isRegExp )
+			if( IsStrRegExp( $e[ 'expr' ] ) )
 			{
 				if( @preg_match( $e[ 'expr' ], $pathOrig, $valFound ) )
 					$valFound = count( $valFound ) > 1 ? $valFound[ 1 ] : $valFound[ 0 ];
 				else
 					$valFound = '';
 			}
-			else if( strpos( $path, $e[ 'expr' ] ) === 0 )
+			else if( Gen::StrIStartsWith( $path, $e[ 'expr' ] ) )
 				$valFound = $path;
 			else
 				$valFound = '';
@@ -3997,10 +4054,8 @@ function _ContProcGetExclStatus( $settCache, $ctxGrps, $userAgent, $cookies, $pa
 				$exclArgs = Gen::GetArrField( $settCache, array( 'exclArgs' ), array() );
 				foreach( $aArgProcess as $argKey => $argVal )
 				{
-					$argKeyCmp = strtolower( $argKey );
-
 					foreach( $exclArgs as $a )
-						if( ContProcGetExclStatus_KeyValMatch( $a, $argKeyCmp, $argVal ) )
+						if( ContProcGetExclStatus_KeyValMatch( $a, $argKey, $argVal ) )
 							return( 'exclArgs:' . $a );
 
 					foreach( $ctxGrps as $ctxGrp )
@@ -4010,7 +4065,7 @@ function _ContProcGetExclStatus( $settCache, $ctxGrps, $userAgent, $cookies, $pa
 
 						$ctxArgs = Gen::GetArrField( $ctxGrp, array( 'args' ), array() );
 						foreach( $ctxArgs as $a )
-							if( strpos( $argKeyCmp, $a ) === 0 )
+							if( Gen::StrIStartsWith( $argKey, $a ) )
 								return( 'exclUserCtxArgs:' . $a );
 					}
 				}
@@ -4029,10 +4084,8 @@ function _ContProcGetExclStatus( $settCache, $ctxGrps, $userAgent, $cookies, $pa
 
 					foreach( $aArgProcess as $argKey => $argVal )
 					{
-						$argKeyCmp = strtolower( $argKey );
-
 						foreach( $skipArgs as $a )
-							if( ContProcGetExclStatus_KeyValMatch( $a, $argKeyCmp, $argVal ) )
+							if( ContProcGetExclStatus_KeyValMatch( $a, $argKey, $argVal ) )
 								unset( $aArgProcess[ $argKey ] );
 					}
 				}
@@ -4046,10 +4099,8 @@ function _ContProcGetExclStatus( $settCache, $ctxGrps, $userAgent, $cookies, $pa
 				$skipArgs = Gen::GetArrField( $settCache, array( 'skipArgsEnable' ), false ) ? Gen::GetArrField( $settCache, array( 'skipArgs' ), array() ) : array();
 				foreach( $aArgProcess as $argKey => $argVal )
 				{
-					$argKeyCmp = strtolower( $argKey );
-
 					foreach( $exclArgs as $a )
-						if( ContProcGetExclStatus_KeyValMatch( $a, $argKeyCmp, $argVal ) )
+						if( ContProcGetExclStatus_KeyValMatch( $a, $argKey, $argVal ) )
 							return( 'exclArgs:' . $a );
 
 					foreach( $ctxGrps as $ctxGrp )
@@ -4059,12 +4110,12 @@ function _ContProcGetExclStatus( $settCache, $ctxGrps, $userAgent, $cookies, $pa
 
 						$ctxArgs = Gen::GetArrField( $ctxGrp, array( 'args' ), array() );
 						foreach( $ctxArgs as $a )
-							if( strpos( $argKeyCmp, $a ) === 0 )
+							if( Gen::StrIStartsWith( $argKey, $a ) )
 								return( 'exclUserCtxArgs:' . $a );
 					}
 
 					foreach( $skipArgs as $a )
-						if( ContProcGetExclStatus_KeyValMatch( $a, $argKeyCmp, $argVal ) )
+						if( ContProcGetExclStatus_KeyValMatch( $a, $argKey, $argVal ) )
 						{
 							$aArgRemove[] = $argKey;
 							unset( $aArgProcess[ $argKey ] );
@@ -4081,14 +4132,14 @@ function _ContProcGetExclStatus( $settCache, $ctxGrps, $userAgent, $cookies, $pa
 
 	if( $userAgent )
 		foreach( Gen::GetArrField( $settCache, array( 'exclAgents' ), array() ) as $e )
-			if( strpos( $userAgent, $e ) !== false )
+			if( stripos( $userAgent, $e ) !== false )
 				return( 'exclAgents:' . $e );
 
 	$exclCookies = Gen::GetArrField( $settCache, array( 'exclCookies' ), array() );
 	if( $exclCookies && $cookies )
 		foreach( $cookies as $cookKey => $cookVal )
 			foreach( $exclCookies as $e )
-				if( strpos( $cookKey, $e ) === 0 )
+				if( Gen::StrIStartsWith( $cookKey, $e ) )
 					return( 'exclCookies:' . $e );
 
 	return( false );
@@ -4105,7 +4156,7 @@ function ContProcGetExclStatus_KeyValMatch( $expr, $k, $v, $sep = '=' )
 			if( @preg_match( $e[ 'expr' ] . 'S', $k . $sep . $v, $m ) )
 				$val = count( $m ) > 1 ? $m[ 1 ] : $m[ 0 ];
 		}
-		else if( Gen::StrStartsWith( $k, $e[ 'expr' ] ) )
+		else if( Gen::StrIStartsWith( $k, $e[ 'expr' ] ) )
 			$val = true;
 
 		if( !ExprConditionsSet_ItemOp( $e, $val ) )
@@ -4188,7 +4239,25 @@ function ContProcGetExclStatus( $siteId, $settCache, $path, $pathOrig, $pathIsDi
 
 function IsStrRegExp( $s )
 {
-	return( strpos( '/~@;%`#', ($s[ 0 ]??null) ) !== false );
+	static $g_sDelims = '/~@;%`#';
+
+	$pos = strpos( $g_sDelims, ($s[ 0 ]??null) );
+	if( $pos === false )
+		return( false );
+	return( $g_sDelims[ $pos ] );
+}
+
+function IsStrRegExpWithSimpStrSrch( $s, $delim = null )
+{
+	if( $delim === null )
+		$delim = IsStrRegExp( $s );
+	if( !$delim )
+		return( false );
+
+	$expr = '@^\\' . $delim . '(?:\\^|\\\\W)([\\w\\-]+)(?:\\$|\\\\W)\\' . $delim . '[iuS]*$@';
+	if( !preg_match( $expr, $s, $m ) )
+		return( false );
+	return( $m[ 1 ] );
 }
 
 function ExprConditionsSet_Parse( $expr )
@@ -4297,7 +4366,7 @@ function AccomulateCookiesState( &$state, $cookies, $elems, &$aCookieMatched = n
 			$cookieVals = array();
 			foreach( $cookies as $cookKey => $cookVal )
 			{
-				if( $isRegExp ? @preg_match( $e[ 'expr' ], $cookKey ) : Gen::StrStartsWith( $cookKey, $e[ 'expr' ] ) )
+				if( $isRegExp ? @preg_match( $e[ 'expr' ], $cookKey ) : Gen::StrIStartsWith( $cookKey, $e[ 'expr' ] ) )
 				{
 					$cookieVals[] = $cookVal;
 					if( $aCookieMatched !== null )
@@ -4472,16 +4541,14 @@ function MatchUserAgentExpressions( $userAgent, $aAgent, $aAgentPS = array() )
 		$matched = false;
 		foreach( ExprConditionsSet_Parse( $aa ) as $a )
 		{
-			$isRegExp = IsStrRegExp( $a[ 'expr' ] );
-
-			if( $isRegExp )
+			if( IsStrRegExp( $a[ 'expr' ] ) )
 			{
 				if( @preg_match( $a[ 'expr' ], $userAgent, $userAgentFoundVal ) )
 					$userAgentFoundVal = count( $userAgentFoundVal ) > 1 ? $userAgentFoundVal[ 1 ] : $userAgentFoundVal[ 0 ];
 				else
 					$userAgentFoundVal = '';
 			}
-			else if( strpos( $userAgent, $a[ 'expr' ] ) !== false )
+			else if( stripos( $userAgent, $a[ 'expr' ] ) !== false )
 				$userAgentFoundVal = $userAgent;
 			else
 				$userAgentFoundVal = '';
@@ -4513,7 +4580,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2 ' . ucwords( implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33 ' . implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -5738,7 +5805,7 @@ function OnAsyncTask_CacheProcessItem( $args )
 
 			$skipStatus = ContentProcess_ItemType( $itemType, $ctx -> data, $ctxProcess, $sett );
 
-		ProcessCtlData_Update( ($seraph_accel_g_prepPrms[ 'pc' ]??null), array_merge( array( 'finish' => true, 'skip' => $skipStatus, 'warns' => LastWarnDscs_Get() ), ($sett[ 'debugInfo' ]??null) ? array( 'infos' => array( LocId::Pack( 'ProcStat' ) => PackKvArrInfo( ($ctxProcess[ 'stat' ]??null) ) ) ) : array() ) );
+		ProcessCtlData_Update( ($seraph_accel_g_prepPrms[ 'pc' ]??null), array_merge( array( 'finish' => true, 'skip' => $skipStatus, 'warns' => Gen::LastWarnDscs_Get() ), ($sett[ 'debugInfo' ]??null) ? array( 'infos' => array( LocId::Pack( 'ProcStat' ) => PackKvArrInfo( ($ctxProcess[ 'stat' ]??null) ) ) ) : array() ) );
 
 		unset( $ctxProcess );
 		unset( $seraph_accel_g_prepPrms );
@@ -6290,7 +6357,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6421,7 +6488,7 @@ function GetCacheViewDeviceGrp( $settCache, $userAgent )
 			continue;
 
 		$a = implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) );
-		if( $a && strpos( $userAgent, $a ) !== false )
+		if( $a && stripos( $userAgent, $a ) !== false )
 			return( $viewsDeviceGrp );
 	}
 
@@ -6444,15 +6511,42 @@ function InitTimeoutClnForWpNonce( $settCache )
 	if( $g_bInited )
 		return;
 
-	if( !Gen::GetArrField( $settCache, array( 'enable' ), false ) || !Gen::GetArrField( $settCache, array( 'useTimeoutClnForWpNonce' ), false ) )
+	$useTimeoutClnForWpNonce = Gen::GetArrField( $settCache, array( 'useTimeoutClnForWpNonce' ), 0 );
+	if( !Gen::GetArrField( $settCache, array( 'enable' ), false ) || !$useTimeoutClnForWpNonce )
 	{
 		$g_bInited = true;
 		return;
 	}
 
 	$ctx = new AnyObj();
-	$ctx -> nonceTtlNeeded = Gen::GetArrField( $settCache, array( 'timeoutCln' ), 0 ) * 60 * 2;
-	$ctx -> nonceTtlNeededLoggedin = ( Gen::GetArrField( $settCache, array( 'ctx' ), false ) && !Gen::GetArrField( $settCache, array( 'ctxSkip' ), false ) ) ? ( Gen::GetArrField( $settCache, array( 'ctxTimeoutCln' ), 0 ) * 60 * 2 ) : 0;
+
+	if( $useTimeoutClnForWpNonce === 2 )
+	{
+		$ctx -> nonceTtlNeeded = 0;
+		if( !Gen::GetArrField( $settCache, array( 'lazyInv' ), false ) )
+			$ctx -> nonceTtlNeeded = Gen::GetArrField( $settCache, array( 'timeout' ), 0 ) * 60;
+
+		$nonceTtlNeededCln = Gen::GetArrField( $settCache, array( 'timeoutCln' ), 0 ) * 60;
+		if( !$ctx -> nonceTtlNeeded || $nonceTtlNeededCln < $ctx -> nonceTtlNeeded )
+			$ctx -> nonceTtlNeeded = $nonceTtlNeededCln;
+
+		if( !$ctx -> nonceTtlNeeded )
+			$ctx -> nonceTtlNeeded = PHP_INT_MAX;
+
+		if( Gen::GetArrField( $settCache, array( 'ctx' ), false ) && !Gen::GetArrField( $settCache, array( 'ctxSkip' ), false ) )
+		{
+			$ctx -> nonceTtlNeededLoggedin = Gen::GetArrField( $settCache, array( 'ctxTimeoutCln' ), 0 ) * 60;
+			if( !$ctx -> nonceTtlNeededLoggedin )
+				$ctx -> nonceTtlNeededLoggedin = PHP_INT_MAX;
+		}
+		else
+			$ctx -> nonceTtlNeededLoggedin = 0;
+	}
+	else
+	{
+		$ctx -> nonceTtlNeeded = Gen::GetArrField( $settCache, array( 'timeoutCln' ), 0 ) * 60 * 2;
+		$ctx -> nonceTtlNeededLoggedin = ( Gen::GetArrField( $settCache, array( 'ctx' ), false ) && !Gen::GetArrField( $settCache, array( 'ctxSkip' ), false ) ) ? ( Gen::GetArrField( $settCache, array( 'ctxTimeoutCln' ), 0 ) * 60 * 2 ) : 0;
+	}
 
 	{
 		$ctx -> cb =
@@ -6533,18 +6627,6 @@ function VirtUriPath2Real( $path, array $aVPth )
 function GetVirtUriPathsFromSett( $sett )
 {
 	return( Gen::GetArrField( Gen::UnserializeEx( ( string )base64_decode( Gen::GetArrField( $sett, array( 'cache', '_vPth' ), '' ) ) ), array( '' ), array() ) );
-}
-
-function LastWarnDscs_Add( $txt )
-{
-	global $seraph_accel_g_aLastWarnDsc;
-	$seraph_accel_g_aLastWarnDsc[] = $txt;
-}
-
-function LastWarnDscs_Get()
-{
-	global $seraph_accel_g_aLastWarnDsc;
-	return( $seraph_accel_g_aLastWarnDsc !== null ? $seraph_accel_g_aLastWarnDsc : array() );
 }
 
 function _SetExpirableOption( $option, $value, $timeout )
@@ -6812,7 +6894,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 

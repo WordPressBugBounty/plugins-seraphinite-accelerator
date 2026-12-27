@@ -42,7 +42,7 @@ function RunOpt( $op = 0, $push = true )
 
 function _AddMenus( $accepted = false )
 {
-	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage', Plugin::FileUri( 'icon.png?v=2.32.2', __FILE__ ) );
+	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage', Plugin::FileUri( 'icon.png?v=2.33', __FILE__ ) );
 	add_submenu_page( 'seraph_accel_manage', esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), 'manage_options', 'seraph_accel_manage',	$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage' );
 	add_submenu_page( 'seraph_accel_manage', Wp::GetLocString( 'Settings' ), Wp::GetLocString( 'Settings' ), 'manage_options', 'seraph_accel_settings',										$accepted ? 'seraph_accel\\_SettingsPage' : function() { Plugin::OutputNotAcceptedPageContent( Plugin::GetSettingsTitle() ); } );
 }
@@ -70,18 +70,12 @@ function OnInitAdminMode()
 			if( isset( $_REQUEST[ 'seraph_accel_saveSettings' ] ) )
 			{
 				unset( $_POST[ 'seraph_accel_saveSettings' ] );
-				Plugin::ReloadWithPostOpRes( array( 'saveSettings' => wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'save' ) ? _OnSaveSettings( $_POST ) : Gen::E_CONTEXT_EXPIRED ) );
+
+				$hr = wp_verify_nonce( ($_REQUEST[ '_wpnonce' ]??''), 'save' ) ? _OnSaveSettings( $_POST ) : Gen::E_CONTEXT_EXPIRED;
+				Plugin::ReloadWithPostOpRes( array( 'settingsOp' => array( 'op' => 'save', 'hr' => $hr, 'errDscs' => Gen::HrAccom_GetErrDscs() ) ) );
 				exit;
 			}
 
-		}
-	);
-
-	add_action( 'seraph_accel_postOpsRes',
-		function( $res )
-		{
-			if( ( $hr = ($res[ 'saveSettings' ]??null) ) !== null )
-				echo( Plugin::Sett_SaveResultBannerMsg( $hr, Ui::MsgOptDismissible ) );
 		}
 	);
 
@@ -254,18 +248,28 @@ function OnInit( $isAdminMode )
 			{
 				if( Gen::GetArrField( $sett, array( 'cache', 'enable' ), false ) && Gen::GetArrField( $settGlob, array( 'cache', 'forceAdvCache' ), false ) )
 				{
+					$vLastErrDscSkip = Gen::LastErrDsc_Skip( true );
 					CacheInitEnvDropin( $sett );
+					Gen::LastErrDsc_Skip( $vLastErrDscSkip );
+
 					add_action( 'shutdown',
 						function()
 						{
 							$sett = Plugin::SettGet();
+
+							$vLastErrDscSkip = Gen::LastErrDsc_Skip( true );
 							CacheInitEnvDropin( $sett );
+							Gen::LastErrDsc_Skip( $vLastErrDscSkip );
 						}
 					, 0 );
 				}
 
 				if( Gen::GetArrField( $settGlob, array( 'cacheObj', 'enable' ), false ) && Gen::GetArrField( $settGlob, array( 'cacheObj', 'forceDropin' ), false ) )
+				{
+					$vLastErrDscSkip = Gen::LastErrDsc_Skip( true );
 					CacheInitEnvObjDropin( $settGlob );
+					Gen::LastErrDsc_Skip( $vLastErrDscSkip );
+				}
 			}
 		}
 	);
@@ -1331,7 +1335,7 @@ function _OnUpdateGeoDb_Mm_Finish()
 function _ManagePage()
 {
 	Plugin::CmnScripts( array( 'Cmn', 'Gen', 'Ui', 'Net', 'AdminUi' ) );
-	wp_register_script( Plugin::ScriptId( 'Admin' ), add_query_arg( Plugin::GetFileUrlPackageParams(), Plugin::FileUrl( 'Admin.js', __FILE__ ) ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), '2.32.2' );
+	wp_register_script( Plugin::ScriptId( 'Admin' ), Plugin::FileUrl( 'Admin.js', __FILE__ ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), Plugin::GetFileUrlVerPackageParams( '2.33' ) );
 	Plugin::Loc_ScriptLoad( Plugin::ScriptId( 'Admin' ) );
 	wp_enqueue_script( Plugin::ScriptId( 'Admin' ) );
 
@@ -1587,7 +1591,7 @@ function GetHostingBannerContent()
 {
 	$rmtCfg = PluginRmtCfg::Get();
 
-	$urlLogoImg = add_query_arg( array( 'v' => '2.32.2' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
+	$urlLogoImg = add_query_arg( array( 'v' => '2.33' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
 	$urlMoreInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlHostingInfo' );
 
 	$res = '';
@@ -2362,47 +2366,6 @@ function GetGeoDisplayName( $sett, $geoId )
 	return( $geoId );
 }
 
-function MsgUnpackLocIds( $v )
-{
-	return( LocId::UnPack( $v,
-		function( $id, $comp )
-		{
-			$txt = _x( $id, 'admin.' . ( $comp ? ( $comp . '_' ) : '' ) . 'Msg', 'seraphinite-accelerator' );
-			if( !$txt || $txt == $id )
-				$txt = _x( $id, $comp, 'seraphinite-accelerator' );
-			return( $txt );
-		}
-	) );
-
-	esc_html_x( 'ImgConvertUnsupp', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'ImgConvertFile_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'ImgConvertFileErr_%1$s%2$s%3$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'ImgAdaptFile_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'ImgGetInfoErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'DataComprUnsupp_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'DataComprErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'CacheExtImgErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'RequestHeadersTrace_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'CssUrlWrongType_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'CssParseTrace_%1$s%2$s%3$s%4$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'CssParseSelTrace_%1$s%2$s%3$s%4$s%5$s%6$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'CssParseTrace_ErrHigh', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'CssParseTrace_ErrMed', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'CssParseTrace_ErrLow', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'JsUrlWrongType_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'NameToDetails_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'HdrsForRequest', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'SrvArgs', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'ProcStat', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'TimeDurSec_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
-
-	esc_html_x( 'StateSubProgress_RemotePrepare', 'admin.Msg', 'seraphinite-accelerator' );
-	esc_html_x( 'StateSubProgress_RemoteWait', 'admin.Msg', 'seraphinite-accelerator' );
-
-	esc_html_x( 'RemoteSiteGetDataErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
-
-}
-
 function OnAdminApi_GetData( $args, $aNonce )
 {
 	$res = array();
@@ -2501,11 +2464,11 @@ function GetQueueItem_Done_Attrs( $data )
 
 		if( ( $pos = strpos( $error, ":" ) ) !== false )
 		{
-			$stateDsc = MsgUnpackLocIds( rawurldecode( substr( $error, $pos + 1 ) ) );
+			$stateDsc = Plugin::MsgUnpackLocIds( rawurldecode( substr( $error, $pos + 1 ) ) );
 			$error = substr( $error, 0, $pos );
 		}
 
-		$error = MsgUnpackLocIds( rawurldecode( $error ) );
+		$error = Plugin::MsgUnpackLocIds( rawurldecode( $error ) );
 	}
 
 	if( $hr == Gen::S_OK )
@@ -2513,7 +2476,7 @@ function GetQueueItem_Done_Attrs( $data )
 		$state = esc_html_x( 'StateOk', 'admin.Manage_Queue', 'seraphinite-accelerator' );
 		$iconClr = 'success';
 
-		$stateDsc = MsgUnpackLocIds( Gen::GetArrField( $data, array( 'w' ), array() ) );
+		$stateDsc = Plugin::MsgUnpackLocIds( Gen::GetArrField( $data, array( 'w' ), array() ) );
 		foreach( $stateDsc as &$stateDscItem )
 		{
 			if( Gen::StrStartsWith( $stateDscItem, 'engineRemote' ) )
@@ -2560,10 +2523,10 @@ function GetQueueItem_Done_Attrs( $data )
 				$stateDsc .= "\n";
 			if( is_string( $infoKey ) )
 			{
-				$infoKey = MsgUnpackLocIds( $infoKey );
+				$infoKey = Plugin::MsgUnpackLocIds( $infoKey );
 				$stateDsc .= '{TAG_U_OPEN}' . $infoKey . '{TAG_U_CLOSE}' . "\n";
 			}
-			$infoVal = MsgUnpackLocIds( $infoVal );
+			$infoVal = Plugin::MsgUnpackLocIds( $infoVal );
 			if( is_array( $infoVal ) )
 				$stateDsc .= implode( "\n", $infoVal );
 			else
@@ -2572,6 +2535,34 @@ function GetQueueItem_Done_Attrs( $data )
 	}
 
 	return( array( $iconClr, $state, $stateDsc, $duration ) );
+
+	esc_html_x( 'ImgConvertUnsupp', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'ImgConvertFile_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'ImgConvertFileErr_%1$s%2$s%3$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'ImgAdaptFile_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'ImgGetInfoErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'DataComprUnsupp_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'DataComprErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'CacheExtImgErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'RequestHeadersTrace_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'CssUrlWrongType_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'CssParseTrace_%1$s%2$s%3$s%4$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'CssParseSelTrace_%1$s%2$s%3$s%4$s%5$s%6$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'CssParseTrace_ErrHigh', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'CssParseTrace_ErrMed', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'CssParseTrace_ErrLow', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'JsUrlWrongType_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'NameToDetails_%1$s%2$s', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'HdrsForRequest', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'SrvArgs', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'ProcStat', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'TimeDurSec_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+
+	esc_html_x( 'StateSubProgress_RemotePrepare', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'StateSubProgress_RemoteWait', 'admin.Msg', 'seraphinite-accelerator' );
+
+	esc_html_x( 'RemoteSiteGetDataErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+
 }
 
 function OnAsyncTask_CacheRevalidateAll( $args )

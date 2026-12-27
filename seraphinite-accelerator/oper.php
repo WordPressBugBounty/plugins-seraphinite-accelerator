@@ -1194,7 +1194,7 @@ function CacheOpGetViewsHeaders( $settCache, $viewId = null )
 
 	foreach( $viewId === null ? array( 'cmn' ) : $viewId as $viewIdI )
 		if( CacheOpViewsHeadersGetViewId( $viewIdI ) == 'cmn' )
-			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.32.2' );
+			$res[ $viewIdI ] = array( 'User-Agent' => 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33' );
 
 	if( ($settCache[ 'views' ]??null) )
 	{
@@ -1249,11 +1249,6 @@ function CacheOpGetViewsHeaders( $settCache, $viewId = null )
 	}
 
 	return( $res );
-}
-
-function OnOptDel_Sett()
-{
-	return( CacheInitEnv( Plugin::SettGetGlobal(), Plugin::SettGet() ) );
 }
 
 function _CacheVerifyEnvDropin_Norm( $cont )
@@ -1583,13 +1578,14 @@ function GetDropinLockedFileContent( $sett, $sLock, $init = true, $bAllMultisite
 
 function _CacheWriteDropin( $file, $cont )
 {
-	$vLastErrDscSkip = Gen::LastErrDsc_Skip( true );
-
 	$res = Gen::FileWriteTmpAndReplace( null, $file, $cont );
 	if( $res === false )
+	{
 		$res = Gen::FilePutContents( $file, $cont );
+		if( $res === false )
+			Gen::LastErrDsc_Set( LocId::Pack( 'FileWriteErr_%1$s', 'Common', array( $file ) ) );
+	}
 
-	Gen::LastErrDsc_Skip( $vLastErrDscSkip );
 	return( $res );
 }
 
@@ -1688,7 +1684,7 @@ function CacheInitEnv( $settGlob, $sett, $init = true, $bAllMultisites = false )
 
 			$fileConfComprRedir = CacheGetEnvNginxConfFile();
 			if( Gen::FileGetContents( $fileConfComprRedir ) !== $confComprRedirBlock )
-				Gen::FilePutContents( $fileConfComprRedir, $confComprRedirBlock );
+				_CacheWriteDropin( $fileConfComprRedir, $confComprRedirBlock );
 		}
 
 		return( Gen::S_OK );
@@ -1884,7 +1880,7 @@ function CacheInitEnv( $settGlob, $sett, $init = true, $bAllMultisites = false )
 
 		$fileConfComprRedir = CacheGetEnvNginxConfFile();
 		if( Gen::FileGetContents( $fileConfComprRedir ) !== $confComprRedirBlock )
-			Gen::FilePutContents( $fileConfComprRedir, $confComprRedirBlock );
+			$hr = Gen::HrAccom( $hr, _CacheWriteDropin( $fileConfComprRedir, $confComprRedirBlock ) !== false ? Gen::S_OK : Gen::E_FAIL );
 	}
 
 	return( $hr );

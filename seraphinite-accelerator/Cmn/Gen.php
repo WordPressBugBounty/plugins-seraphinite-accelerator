@@ -2036,7 +2036,15 @@ class Gen
 
 	static function LastWarnDscs_Add( $txt )
 	{
-		if( !self::$_lastErrDscSkip )
+		if( self::$_lastErrDscSkip )
+			return;
+
+		if( is_array( $txt ) )
+		{
+			foreach( $txt as $t )
+				self::$_aLastWarnDsc[] = $t;
+		}
+		else
 			self::$_aLastWarnDsc[] = $txt;
 	}
 
@@ -2208,11 +2216,27 @@ class Gen
 		return( Gen::JsonGetStartEndPos( $posEnd, $data, -1 ) );
 	}
 
-	static function VarCmp( $v1, $v2 )
+	static function VarCmp( $v1, $v2, $op = null )
 	{
-		if( $v1 == $v2 )
-			return( 0 );
-		return( $v1 > $v2 ? 1 : -1 );
+		if( $op === null )
+		{
+			if( $v1 == $v2 )
+				return( 0 );
+			return( $v1 > $v2 ? 1 : -1 );
+		}
+
+		switch( $op )
+		{
+		case '!=':		return( $v1 != $v2 );
+		case '=':		return( $v1 == $v2 );
+
+		case '<':		return( $v1 < $v2 );
+		case '>':		return( $v1 > $v2 );
+		case '>=':		return( $v1 >= $v2 );
+		case '<=':		return( $v1 <= $v2 );
+		}
+
+		return( false );
 	}
 
 	static function GetVarExportTinyFmt()
@@ -2483,6 +2507,54 @@ class Gen
 		if( !strlen( $string ) )
 			return( array() );
 		return( explode( $separator, $string, $limit ) );
+	}
+
+	static function CheckExecAllowed()
+	{
+		if( !function_exists( 'proc_open' ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FuncBlocked_%1$s', 'Common', array( 'proc_open' ) ) );
+			return( false );
+		}
+
+		if( !function_exists( 'proc_close' ) )
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'FuncBlocked_%1$s', 'Common', array( 'proc_close' ) ) );
+			return( false );
+		}
+
+		return( true );
+	}
+
+	static function Exec( $cmdline )
+	{
+		if( !Gen::CheckExecAllowed() )
+			return( Gen::E_ACCESS_DENIED );
+
+		$tmCpu = microtime( true );
+
+		$hr = Gen::S_OK;
+		$hProc = @proc_open( $cmdline, array( 2 => array( 'pipe', 'w' ) ), $pipes, null, null, array( 'bypass_shell' => true ) );
+		if( $hProc )
+		{
+			$output = @stream_get_contents( ($pipes[ 2 ]??null) );
+			@fclose( ($pipes[ 2 ]??null) );
+			$rescode = @proc_close( $hProc );
+
+			if( $rescode != 0 )
+			{
+				Gen::LastErrDsc_Set( LocId::Pack( 'ExecErrCode_%1$s%2$d%3$s', 'Common', array( $cmdline, $rescode, str_replace( "\n", '; ', trim( $output ) ) ) ) );
+				$hr = Gen::E_ERRORINAPP;
+			}
+		}
+		else
+		{
+			Gen::LastErrDsc_Set( LocId::Pack( 'ExecErr_%1$s', 'Common', array( $cmdline ) ) );
+			$hr = Gen::E_FAIL;
+		}
+
+		Gen::GetExtProcCpuTime( microtime( true ) - $tmCpu );
+		return( $hr );
 	}
 
 	static private $_lastErrDscSkip;
@@ -4201,7 +4273,7 @@ class Net
 		if( !isset( $args[ 'provider' ] ) )
 			$args[ 'provider' ] = 'CURL';
 		if( !isset( $args[ 'user-agent' ] ) )
-			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.33';
+			$args[ 'user-agent' ] = 'seraph-accel-Agent/2.33.1';
 		if( !isset( $args[ 'timeout' ] ) )
 			$args[ 'timeout' ] = 5;
 
@@ -7045,15 +7117,15 @@ class Wp
 
 		$mofile = $domain . '-' . $locale . '.mo';
 
-		if ( load_textdomain( $domain, WP_LANG_DIR . '/plugins/' . $mofile ) )
-			return true;
+		if( load_textdomain( $domain, WP_LANG_DIR . '/plugins/' . $mofile ) )
+			return( true );
 
 		if( false !== $pathRel )
 			$path = WP_PLUGIN_DIR . '/' . trim( $pathRel, '/' );
 		else
 			$path = WP_PLUGIN_DIR;
 
-		return load_textdomain( $domain, $path . '/' . $mofile );
+		return( load_textdomain( $domain, $path . '/' . $mofile ) );
 
 	}
 

@@ -370,33 +370,23 @@ class Img
 
 						$fileNew = Gen::GetFileName( $file, true, true ) . '.O.' . Gen::GetFileExt( $file );
 
-						$cmdline = Gen::ExecEscArg( $mdl ) . ' --quality 0-' . $quality . ' --speed ' . $speed . ' --force --output ' . Gen::ExecEscArg( $fileNew ) . ' ' . Gen::ExecEscArg( $file );
+						$lastErrDscSkipPrev = Gen::LastErrDsc_Skip( true );
 
-						$tmCpu = microtime( true );
-
-						$hProc = @proc_open( $cmdline, array( 2 => array( 'pipe', 'w' ) ), $pipes, null, null, array( 'bypass_shell' => true ) );
-						if( $hProc )
+						if( Gen::Exec( Gen::ExecEscArg( $mdl ) . ' --quality 0-' . $quality . ' --speed ' . $speed . ' --force --output ' . Gen::ExecEscArg( $fileNew ) . ' ' . Gen::ExecEscArg( $file ) ) == Gen::S_OK )
 						{
-							$output = @stream_get_contents( ($pipes[ 2 ]??null) );
-							@fclose( ($pipes[ 2 ]??null) );
-							$rescode = @proc_close( $hProc );
-
-							if( $rescode == 0 )
+							$size = @filesize( $fileNew );
+							if( $size !== false && $size < ( int )@filesize( $file ) )
 							{
-								$size = @filesize( $fileNew );
-								if( $size !== false && $size < ( int )@filesize( $file ) )
-								{
-									if( !@rename( $fileNew, $file ) )
-										@unlink( $fileNew );
-								}
-								else
+								if( !@rename( $fileNew, $file ) )
 									@unlink( $fileNew );
 							}
 							else
 								@unlink( $fileNew );
 						}
+						else
+							@unlink( $fileNew );
 
-						Gen::GetExtProcCpuTime( microtime( true ) - $tmCpu );
+						Gen::LastErrDsc_Skip( $lastErrDscSkipPrev );
 					}
 				}
 			}
@@ -716,35 +706,10 @@ class Img
 		else if( $quality < 0 )
 			$quality = 0;
 
-		$cmdline = Gen::ExecEscArg( $mdl ) . ' -q ' . $quality . ' ' . Gen::ExecEscArg( $fileTmpIn ) . ' -o ' . Gen::ExecEscArg( $file );
-
-		if( !function_exists( 'proc_open' ) )
+		$hr = Gen::Exec( Gen::ExecEscArg( $mdl ) . ' -q ' . $quality . ' ' . Gen::ExecEscArg( $fileTmpIn ) . ' -o ' . Gen::ExecEscArg( $file ) );
+		if( $hr == Gen::S_OK )
 		{
-			Gen::LastErrDsc_Set( LocId::Pack( 'FuncBlocked_%1$s', 'Common', array( 'proc_open' ) ) );
-			return( Gen::E_ACCESS_DENIED );
-		}
-
-		if( !function_exists( 'proc_close' ) )
-		{
-			Gen::LastErrDsc_Set( LocId::Pack( 'FuncBlocked_%1$s', 'Common', array( 'proc_close' ) ) );
-			return( Gen::E_ACCESS_DENIED );
-		}
-
-		$tmCpu = microtime( true );
-
-		$hProc = @proc_open( $cmdline, array( 2 => array( 'pipe', 'w' ) ), $pipes, null, null, array( 'bypass_shell' => true ) );
-		if( $hProc )
-		{
-			$output = @stream_get_contents( ($pipes[ 2 ]??null) );
-			@fclose( ($pipes[ 2 ]??null) );
-			$rescode = @proc_close( $hProc );
-
-			if( $rescode != 0 )
-			{
-				Gen::LastErrDsc_Set( LocId::Pack( 'ExecErrCode_%1$s%2$d%3$s', 'Common', array( $cmdline, $rescode, str_replace( "\n", '; ', trim( $output ) ) ) ) );
-				$hr = Gen::E_ERRORINAPP;
-			}
-			else if( $fileIsTmp )
+			if( $fileIsTmp )
 			{
 				$res = Gen::FileGetContents( $file );
 				if( $res === false )
@@ -756,13 +721,6 @@ class Img
 			else
 				$res = true;
 		}
-		else
-		{
-			Gen::LastErrDsc_Set( LocId::Pack( 'ExecErr_%1$s', 'Common', array( $cmdline ) ) );
-			$hr = Gen::E_FAIL;
-		}
-
-		Gen::GetExtProcCpuTime( microtime( true ) - $tmCpu );
 
 		@unlink( $fileTmpIn );
 		if( $fileIsTmp )
@@ -837,35 +795,11 @@ class Img
 			$speed = 0;
 
 		$quality = ( int )round( ( 63.0 / 100.0 ) * ( float )( 100 - $quality ) );
-		$cmdline = Gen::ExecEscArg( $mdl ) . ' --min ' . $quality . ' --max ' . $quality . ' --minalpha ' . $quality . ' --maxalpha ' . $quality . ' --speed ' . $speed . ' ' . Gen::ExecEscArg( $fileTmpIn ) . ' ' . Gen::ExecEscArg( $file );
 
-		if( !function_exists( 'proc_open' ) )
+		$hr = Gen::Exec( Gen::ExecEscArg( $mdl ) . ' --min ' . $quality . ' --max ' . $quality . ' --minalpha ' . $quality . ' --maxalpha ' . $quality . ' --speed ' . $speed . ' ' . Gen::ExecEscArg( $fileTmpIn ) . ' ' . Gen::ExecEscArg( $file ) );
+		if( $hr == Gen::S_OK )
 		{
-			Gen::LastErrDsc_Set( LocId::Pack( 'FuncBlocked_%1$s', 'Common', array( 'proc_open' ) ) );
-			return( Gen::E_ACCESS_DENIED );
-		}
-
-		if( !function_exists( 'proc_close' ) )
-		{
-			Gen::LastErrDsc_Set( LocId::Pack( 'FuncBlocked_%1$s', 'Common', array( 'proc_close' ) ) );
-			return( Gen::E_ACCESS_DENIED );
-		}
-
-		$tmCpu = microtime( true );
-
-		$hProc = @proc_open( $cmdline, array( 2 => array( 'pipe', 'w' ) ), $pipes, null, null, array( 'bypass_shell' => true ) );
-		if( $hProc )
-		{
-			$output = @stream_get_contents( ($pipes[ 2 ]??null) );
-			@fclose( ($pipes[ 2 ]??null) );
-			$rescode = @proc_close( $hProc );
-
-			if( $rescode != 0 )
-			{
-				Gen::LastErrDsc_Set( LocId::Pack( 'ExecErrCode_%1$s%2$d%3$s', 'Common', array( $cmdline, $rescode, str_replace( "\n", '; ', trim( $output ) ) ) ) );
-				$hr = Gen::E_ERRORINAPP;
-			}
-			else if( $fileIsTmp )
+			if( $fileIsTmp )
 			{
 				$res = Gen::FileGetContents( $file );
 				if( $res === false )
@@ -877,18 +811,38 @@ class Img
 			else
 				$res = true;
 		}
-		else
-		{
-			Gen::LastErrDsc_Set( LocId::Pack( 'ExecErr_%1$s', 'Common', array( $cmdline ) ) );
-			$hr = Gen::E_FAIL;
-		}
-
-		Gen::GetExtProcCpuTime( microtime( true ) - $tmCpu );
 
 		@unlink( $fileTmpIn );
 		if( $fileIsTmp )
 			@unlink( $file );
 		return( $hr );
+	}
+
+	static function GenerateTransparentPng( $width = 1, $height = 1, $compression = -1  )
+	{
+
+		$data = "\x89PNG\r\n\x1a\n";
+
+		$ihdrData = pack( 'NNCCCCC', $width, $height, 8, 3, 0, 0, 0 );
+		$data .= self::_makePngChunk( 'IHDR', $ihdrData );
+
+		$data .= self::_makePngChunk( 'PLTE', "\x00\x00\x00" );
+
+		$data .= self::_makePngChunk( 'tRNS', "\x00" );
+
+		$row = "\x00" . str_repeat( "\x00", $width );
+		$rawData = str_repeat( $row, $height );
+		$compressedData = gzcompress( $rawData, $compression );
+		$data .= self::_makePngChunk( 'IDAT', $compressedData );
+
+		$data .= self::_makePngChunk( 'IEND', '' );
+
+		return( $data );
+	}
+
+	private static function _makePngChunk( $type, $data )
+	{
+		return( pack( 'N', strlen( $data ) ) . $type . $data . pack( 'N', crc32( $type . $data ) ) );
 	}
 
 	static private $_toolPaths = null;

@@ -5,7 +5,7 @@ Tags: optimize,pagespeed,performance,speed up,cache
 Requires PHP: 7.2
 Requires at least: 4.6
 Tested up to: 7.2
-Stable tag: 2.33
+Stable tag: 2.33.1
 License: GPLv2 or later (if another license is not provided)
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Privacy policy: https://www.s-sols.com/privacy-policy
@@ -163,6 +163,18 @@ We kindly ask you to [post reviews](https://wordpress.org/support/plugin/seraphi
 17. Settings - Advanced.
 
 == Changelog ==
+
+= 2.33.1 =
+
+Improvements:
+
+* Extraction a critical subset from fonts.
+* Raster placeholders creation speed increased by 30 times.
+
+Fixes:
+
+* PHP warning: Passing null to parameter strpos() in HTML parser.
+* Processing queue: restarted item after started self learning is dublicated.
 
 = 2.33 =
 

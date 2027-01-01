@@ -42,7 +42,7 @@ function RunOpt( $op = 0, $push = true )
 
 function _AddMenus( $accepted = false )
 {
-	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage', Plugin::FileUri( 'icon.png?v=2.33', __FILE__ ) );
+	add_menu_page( Plugin::GetPluginString( 'TitleLong' ), Plugin::GetNavMenuTitle(), 'manage_options', 'seraph_accel_manage',																		$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage', Plugin::FileUri( 'icon.png?v=2.33.1', __FILE__ ) );
 	add_submenu_page( 'seraph_accel_manage', esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), esc_html_x( 'Title', 'admin.Manage', 'seraphinite-accelerator' ), 'manage_options', 'seraph_accel_manage',	$accepted ? 'seraph_accel\\_ManagePage' : 'seraph_accel\\OutputNotAcceptedPageContent_ManagePage' );
 	add_submenu_page( 'seraph_accel_manage', Wp::GetLocString( 'Settings' ), Wp::GetLocString( 'Settings' ), 'manage_options', 'seraph_accel_settings',										$accepted ? 'seraph_accel\\_SettingsPage' : function() { Plugin::OutputNotAcceptedPageContent( Plugin::GetSettingsTitle() ); } );
 }
@@ -1335,7 +1335,7 @@ function _OnUpdateGeoDb_Mm_Finish()
 function _ManagePage()
 {
 	Plugin::CmnScripts( array( 'Cmn', 'Gen', 'Ui', 'Net', 'AdminUi' ) );
-	wp_register_script( Plugin::ScriptId( 'Admin' ), Plugin::FileUrl( 'Admin.js', __FILE__ ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), Plugin::GetFileUrlVerPackageParams( '2.33' ) );
+	wp_register_script( Plugin::ScriptId( 'Admin' ), Plugin::FileUrl( 'Admin.js', __FILE__ ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), Plugin::GetFileUrlVerPackageParams( '2.33.1' ) );
 	Plugin::Loc_ScriptLoad( Plugin::ScriptId( 'Admin' ) );
 	wp_enqueue_script( Plugin::ScriptId( 'Admin' ) );
 
@@ -1591,7 +1591,7 @@ function GetHostingBannerContent()
 {
 	$rmtCfg = PluginRmtCfg::Get();
 
-	$urlLogoImg = add_query_arg( array( 'v' => '2.33' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
+	$urlLogoImg = add_query_arg( array( 'v' => '2.33.1' ), Plugin::FileUri( 'Images/hosting-icon-banner.svg', __FILE__ ) );
 	$urlMoreInfo = Plugin::RmtCfgFld_GetLoc( $rmtCfg, 'Links.UrlHostingInfo' );
 
 	$res = '';
@@ -2451,11 +2451,11 @@ function GetQueueItem_Done_Attrs( $data )
 		else if( Gen::StrStartsWith( $error, 'engineRemote' ) )
 		{
 			if( $error == 'engineRemoteAccessDenied' || $error == 'engineRemoteNoLicense' )
-				$error = esc_html_x( 'EngineRemoteAccessDenied', 'admin.Manage_Queue', 'seraphinite-accelerator' );
+				$error = esc_html_x( 'EngineRemoteAccessDenied', 'admin.Msg', 'seraphinite-accelerator' );
 			else if( $error == 'engineRemoteQuotaReached' )
-				$error = esc_html_x( 'EngineRemoteQuotaReached', 'admin.Manage_Queue', 'seraphinite-accelerator' );
+				$error = esc_html_x( 'EngineRemoteQuotaReached', 'admin.Msg', 'seraphinite-accelerator' );
 			else
-				$error = esc_html_x( 'EngineRemoteBusy', 'admin.Manage_Queue', 'seraphinite-accelerator' );
+				$error = esc_html_x( 'EngineRemoteBusy', 'admin.Msg', 'seraphinite-accelerator' );
 		}
 		else if( $error == 'procQuotaReached' )
 		{
@@ -2482,11 +2482,11 @@ function GetQueueItem_Done_Attrs( $data )
 			if( Gen::StrStartsWith( $stateDscItem, 'engineRemote' ) )
 			{
 				if( $stateDscItem == 'engineRemoteAccessDenied' || $stateDscItem == 'engineRemoteNoLicense' )
-					$stateDscItem = esc_html_x( 'EngineRemoteAccessDenied', 'admin.Manage_Queue', 'seraphinite-accelerator' );
+					$stateDscItem = esc_html_x( 'EngineRemoteAccessDenied', 'admin.Msg', 'seraphinite-accelerator' );
 				else if( $stateDscItem == 'engineRemoteQuotaReached' )
-					$stateDscItem = esc_html_x( 'EngineRemoteQuotaReached', 'admin.Manage_Queue', 'seraphinite-accelerator' );
+					$stateDscItem = esc_html_x( 'EngineRemoteQuotaReached', 'admin.Msg', 'seraphinite-accelerator' );
 				else
-					$stateDscItem = esc_html_x( 'EngineRemoteBusy', 'admin.Manage_Queue', 'seraphinite-accelerator' );
+					$stateDscItem = esc_html_x( 'EngineRemoteBusy', 'admin.Msg', 'seraphinite-accelerator' );
 			}
 			else
 				$iconClr = 'warning';
@@ -2562,6 +2562,10 @@ function GetQueueItem_Done_Attrs( $data )
 	esc_html_x( 'StateSubProgress_RemoteWait', 'admin.Msg', 'seraphinite-accelerator' );
 
 	esc_html_x( 'RemoteSiteGetDataErr_%1$s', 'admin.Msg', 'seraphinite-accelerator' );
+
+	esc_html_x( 'EngineRemoteAccessDenied', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'EngineRemoteQuotaReached', 'admin.Msg', 'seraphinite-accelerator' );
+	esc_html_x( 'EngineRemoteBusy', 'admin.Msg', 'seraphinite-accelerator' );
 
 }
 

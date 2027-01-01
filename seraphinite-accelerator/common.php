@@ -12,7 +12,7 @@ require_once( __DIR__ . '/Cmn/Db.php' );
 require_once( __DIR__ . '/Cmn/Img.php' );
 require_once( __DIR__ . '/Cmn/Plugin.php' );
 
-const PLUGIN_SETT_VER								= 211;
+const PLUGIN_SETT_VER								= 212;
 const PLUGIN_DATA_VER								= 1;
 const PLUGIN_EULA_VER								= 1;
 const QUEUE_DB_VER									= 4;
@@ -1399,6 +1399,12 @@ function OnOptRead_Sett( $sett, $verFrom )
 		}
 	}
 
+	if( $verFrom && $verFrom < 212 )
+	{
+		Gen::SetArrField( $sett, array( 'contPr', 'css', 'font', 'inl', 'items', '+' ), 'isNonCritExcl & format:woff2:size < 1.5KB' );
+		Gen::SetArrField( $sett, array( 'contPr', 'css', 'font', 'nonCritExcl', '+' ), 'family:elementskit & range:U+EB1B' );
+	}
+
 	return( $sett );
 }
 
@@ -1408,7 +1414,7 @@ function OnOptReset_Sett()
 
 	$hr = Gen::S_OK;
 	$hr = Gen::HrAccom( $hr, CacheInitEnv( Plugin::SettGetGlobal(), $sett ) );
-	$hr = Gen::HrAccom( $hr, CloudFlare_Update_CacheRule( $sett ) );
+
 	return( $hr );
 }
 
@@ -2625,11 +2631,13 @@ function OnOptGetDef_Sett()
 				'font' => array(
 					'inl' => array(
 						'enable' => true,
-						'items' => array(),
+						'items' => array( 'isNonCritExcl & format:woff2:size < 1.5KB' ),
 					),
 
 					'delayNonCritWithJs' => false,
-					'nonCritExcl' => array(),
+					'nonCritExcl' => array(
+						'family:elementskit & range:U+EB1B',
+					),
 
 					'deinlLrg' => true,
 					'deinlLrgSize' => 512,
@@ -4260,8 +4268,17 @@ function IsStrRegExpWithSimpStrSrch( $s, $delim = null )
 	return( $m[ 1 ] );
 }
 
-function ExprConditionsSet_Parse( $expr )
+function ExprConditionsSet_Parse( $expr, $bStudy = false )
 {
+	static $g_aStudy;
+
+	if( $bStudy )
+	{
+		$a = ($g_aStudy[ $expr ]??null);
+		if( $a )
+			return( $a );
+	}
+
 	$a = explode( ' & ', $expr );
 	foreach( $a as &$e )
 	{
@@ -4272,24 +4289,52 @@ function ExprConditionsSet_Parse( $expr )
 		else if( ( $posVal = strpos( $e, ' = ' ) ) !== false )
 			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => 'e', 'v' => trim( substr( $e, $posVal + 3 ) ) );
 		else if( ( $posVal = strpos( $e, ' < ' ) ) !== false )
-			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '<', 'v' => trim( substr( $e, $posVal + 3 ) ) );
+			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '<', 'v' => _ExprConditionsSet_Parse_Val( trim( substr( $e, $posVal + 3 ) ) ) );
 		else if( ( $posVal = strpos( $e, ' > ' ) ) !== false )
-			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '>', 'v' => trim( substr( $e, $posVal + 3 ) ) );
+			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '>', 'v' => _ExprConditionsSet_Parse_Val( trim( substr( $e, $posVal + 3 ) ) ) );
 		else if( ( $posVal = strpos( $e, ' >= ' ) ) !== false )
-			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '>=', 'v' => trim( substr( $e, $posVal + 4 ) ) );
+			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '>=', 'v' => _ExprConditionsSet_Parse_Val( trim( substr( $e, $posVal + 4 ) ) ) );
 		else if( ( $posVal = strpos( $e, ' <= ' ) ) !== false )
-			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '<=', 'v' => trim( substr( $e, $posVal + 4 ) ) );
+			$e = array( 'expr' => trim( substr( $e, 0, $posVal ) ), 'op' => '<=', 'v' => _ExprConditionsSet_Parse_Val( trim( substr( $e, $posVal + 4 ) ) ) );
 		else if( Gen::StrStartsWith( $e, '!' ) )
 			$e = array( 'expr' => trim( substr( $e, 1 ) ), 'op' => 'v' );
 		else
 			$e = array( 'expr' => $e, 'op' => '' );
 	}
 
+	if( $bStudy )
+		$g_aStudy[ $expr ] = $a;
+
 	return( $a );
+}
+
+function _ExprConditionsSet_Parse_Val( $ev )
+{
+	if( !preg_match( '@^\\d+(?:\\.\\d+)?(KB|MB)$@', $ev, $m ) )
+		return( $ev );
+
+	$ev = ( float )substr( $ev, 0, strlen( $ev ) - strlen( $m[ 1 ] ) );
+	if( $m[ 1 ] == 'KB' )
+		$ev *= 1024;
+	else if( $m[ 1 ] == 'MB' )
+		$ev *= 1024 * 1024;
+
+	return( $ev );
 }
 
 function ExprConditionsSet_ItemOp( $e, $v )
 {
+	if( is_array( $v ) )
+	{
+		$aMatchedKeys = array();
+
+		foreach( $v as $k => $vE )
+			if( ExprConditionsSet_ItemOp( $e, $vE ) )
+				$aMatchedKeys[] = $k;
+
+		return( $aMatchedKeys );
+	}
+
 	switch( $e[ 'op' ] )
 	{
 	case 'ne':		return( $v !== $e[ 'v' ] );
@@ -4299,7 +4344,10 @@ function ExprConditionsSet_ItemOp( $e, $v )
 	case '<':
 	case '>':
 	case '>=':
-	case '<=':		return( ( is_string( $v ) && strlen( $v ) ) ? @version_compare( $v, $e[ 'v' ], $e[ 'op' ] ) : false );
+	case '<=':
+		if( !is_string( $v ) )
+			return( Gen::VarCmp( $v, $e[ 'v' ], $e[ 'op' ] ) );
+		return( strlen( $v ) ? @version_compare( $v, ( string )$e[ 'v' ], $e[ 'op' ] ) : false );
 	}
 
 	return( is_string( $v ) ? !!strlen( $v ) : !!$v );
@@ -4340,18 +4388,19 @@ function ExprConditionsSet_MatchEx( $aExpr, $cbMatch )
 	foreach( $aExpr as $e )
 	{
 		$val = call_user_func( $cbMatch, $e[ 'expr' ] );
-		if( !ExprConditionsSet_ItemOp( $e, $val ) )
+		$matched = ExprConditionsSet_ItemOp( $e, $val );
+		if( !$matched )
 			return( false );
 
-		$found = true;
+		$found = $matched;
 	}
 
 	return( $found );
 }
 
-function ExprConditionsSet_Match( $expr, $cbMatch )
+function ExprConditionsSet_Match( $expr, $cbMatch, $bStudy = false )
 {
-	return( ExprConditionsSet_MatchEx( ExprConditionsSet_Parse( $expr ), $cbMatch ) );
+	return( ExprConditionsSet_MatchEx( ExprConditionsSet_Parse( $expr, $bStudy ), $cbMatch ) );
 }
 
 function AccomulateCookiesState( &$state, $cookies, $elems, &$aCookieMatched = null )
@@ -4580,7 +4629,7 @@ function ContProcIsCompatView( $settCache, $userAgent  )
 
 function GetViewTypeUserAgent( $viewsDeviceGrp )
 {
-	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33 ' . implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) );
+	return( 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33.1 ' . implode( ' ', Gen::GetArrField( $viewsDeviceGrp, array( 'agents' ), array() ) ) );
 }
 
 function CorrectRequestScheme( &$serverArgs, $target = null )
@@ -4876,7 +4925,7 @@ function OnAsyncTask_QueueProcessItems( $args )
 			$data = Gen::GetArrField( Gen::Unserialize( ($item[ 'd' ]??null) ), array( '' ), array() );
 			$itemType = ( int )($item[ 'tp' ]??0);
 			if( $itemType == 0 )
-				CachePostPreparePageEx( ($data[ 'm' ]??null), ($data[ 'u' ]??null), ($item[ 's' ]??null), isset( $data[ 'l' ] ) ? -480 : ( int )($data[ 'p' ]??null), ($data[ 'p' ]??null), ($data[ 'h' ]??null), $data[ 'to' ], isset( $data[ 'rdr' ] ) ? ( $data[ 'rdr' ] + 1 ) : 0, ($data[ 'l' ]??null) );
+				CachePostPreparePageEx( ($data[ 'm' ]??null), ($data[ 'u' ]??null), ($item[ 's' ]??null), $item[ 'p' ], ($data[ 'p' ]??null), ($data[ 'h' ]??null), $data[ 'to' ], isset( $data[ 'rdr' ] ) ? ( $data[ 'rdr' ] + 1 ) : 0, ($data[ 'l' ]??null) );
 			else
 				CachePostPrepareObjEx( $itemType, ($data[ 'u' ]??null), ($item[ 's' ]??null), ( int )($data[ 'p' ]??null), $data, ( int )($data[ 'p' ]??null), ( float )($item[ 't' ]??null) );
 		}
@@ -5958,16 +6007,15 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 	if( !is_array( $headers ) )
 		$headers = array();
 
-	$id = $url . $priority;
-	$idLearn = $url . -480;
+	$id = $url . $priorityInitiator;
+
 	foreach( $headers as $header => $headerVal )
 	{
 		$headerVal = $header . ( is_array( $headerVal ) ? implode( '', $headerVal ) : $headerVal );
 		$id .= $headerVal;
-		$idLearn .= $headerVal;
+
 	}
 	$id = md5( $id, true );
-	$idLearn = md5( $idLearn, true );
 
 	$viewName = null;
 	if( $viewsDeviceGrp = GetCacheViewDeviceGrp( $settCache, strtolower( isset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] ) ? $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] : ($headers[ 'User-Agent' ]??'') ) ) )
@@ -6033,8 +6081,7 @@ function CachePostPreparePageEx( $method , $url, $siteId, $priority, $priorityIn
 		if( $priority !== 10 )
 		{
 			_CachePostPreparePageEx_StopAndRepeat( $aProgress, $id, true, $data );
-			if( $id != $idLearn )
-				_CachePostPreparePageEx_StopAndRepeat( $aProgress, $idLearn );
+
 		}
 
 		$aInitial -> dispose(); $aProgress -> dispose(); $aDone -> dispose(); $lock -> Release();
@@ -6061,16 +6108,15 @@ function CachePostSkippedPageEx( $skipStatus, $method , $url, $siteId, $priority
 	if( !is_array( $headers ) )
 		$headers = array();
 
-	$id = $url . $priority;
-	$idLearn = $url . -480;
+	$id = $url . $priorityInitiator;
+
 	foreach( $headers as $header => $headerVal )
 	{
 		$headerVal = $header . ( is_array( $headerVal ) ? implode( '', $headerVal ) : $headerVal );
 		$id .= $headerVal;
-		$idLearn .= $headerVal;
+
 	}
 	$id = md5( $id, true );
-	$idLearn = md5( $idLearn, true );
 
 	$viewName = null;
 	if( $viewsDeviceGrp = GetCacheViewDeviceGrp( $settCache, strtolower( isset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] ) ? $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] : ($headers[ 'User-Agent' ]??'') ) ) )
@@ -6154,7 +6200,7 @@ function CachePostPrepareObjEx( $type, $addr, $siteId, $priority, $data = array(
 	if( $time === null )
 		$time = microtime( true );
 
-	$id = ( string )$type . $addr . $priority;
+	$id = ( string )$type . $addr . $priorityInitiator;
 	$id = md5( $id, true );
 
 	$dirQueue = GetCacheDir() . '/q/' . $siteId;
@@ -6357,7 +6403,7 @@ function GetExtContents( &$ctxProcess, $url, &$contMimeType = null, $userAgentCm
 
 	$args = array( 'sslverify' => false, 'timeout' => $timeout, 'headers' => array() );
 	if( $userAgentCmn )
-		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33';
+		$args[ 'headers' ][ 'User-Agent' ] = 'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33.1';
 
 	if( $serverId = Net::UrlParse( $url ) )
 	{
@@ -6894,7 +6940,7 @@ function CacheAdditional_WarmupUrl( $settCache, $url, $aHdrs, $cbIsAborted = nul
 	foreach( $aHdrs as $hdrsId => $headers )
 	{
 		if( !isset( $headers[ 'User-Agent' ] ) )
-			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33');
+			$headers[ 'User-Agent' ] = ($headers[ 'X-Seraph-Accel-Postpone-User-Agent' ]??'Mozilla/99999.9 AppleWebKit/9999999.99 (KHTML, like Gecko) Chrome/999999.0.9999.99 Safari/9999999.99 Seraph-Accel-Agent/2.33.1');
 		$headers[ 'User-Agent' ] = str_ireplace( 'Seraph-Accel-Agent/', 'Seraph-Accel-Agent-WarmUp/', $headers[ 'User-Agent' ] );
 		unset( $headers[ 'X-Seraph-Accel-Postpone-User-Agent' ] );
 

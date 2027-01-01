@@ -190,7 +190,7 @@ function _SettingsPage()
 	}
 
 	Plugin::CmnScripts( array( 'Cmn', 'Gen', 'Ui', 'Net', 'AdminUi' ) );
-	wp_register_script( Plugin::ScriptId( 'Admin' ), Plugin::FileUrl( 'Admin.js', __FILE__ ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), Plugin::GetFileUrlVerPackageParams( '2.33' ) );
+	wp_register_script( Plugin::ScriptId( 'Admin' ), Plugin::FileUrl( 'Admin.js', __FILE__ ), array_merge( array( 'jquery' ), Plugin::CmnScriptId( array( 'Cmn', 'Gen', 'Ui', 'Net' ) ) ), Plugin::GetFileUrlVerPackageParams( '2.33.1' ) );
 	Plugin::Loc_ScriptLoad( Plugin::ScriptId( 'Admin' ) );
 	wp_enqueue_script( Plugin::ScriptId( 'Admin' ) );
 
@@ -1658,7 +1658,7 @@ function _SettingsPage_Server( $callbacks_args, $box )
 							}
 							$o .= ( Ui::TagClose( 'tr' ) );
 
-							$o .= ( Ui::TagOpen( 'tr' ) );
+							$o .= ( Ui::TagOpen( 'tr', array( 'style' => array( 'display' => 'none' ) ) ) );
 							{
 								$o .= ( Ui::TagOpen( 'td' ) );
 								{
@@ -5326,7 +5326,7 @@ function _SettingsPage_Styles( $callbacks_args, $box )
 									$o .= ( Ui::Label( esc_html_x( 'NonCritExclLbl', 'admin.Settings_Styles_Fonts', 'seraphinite-accelerator' ) ) );
 
 									$fldId = 'contPr/css/font/nonCritExcl';
-									$o .= ( Ui::SettTokensEditor( $fldId, Gen::GetArrField( $sett, $fldId, array(), '/' ), _x( 'InclPhlr', 'admin.Settings_Styles_Fonts', 'seraphinite-accelerator' ), 'seraph_accel', "\n", 5, true ) );
+									$o .= ( Ui::SettTokensEditor( $fldId, Gen::GetArrField( $sett, $fldId, array(), '/' ), _x( 'InclPhlr', 'admin.Settings_Styles_Fonts', 'seraphinite-accelerator' ), 'seraph_accel', "\n", 5, true, 'seraph_accel.Settings._int.OnFontItemAdd' ) );
 								}
 								$o .= ( Ui::TagClose( 'td' ) );
 							}
@@ -5354,7 +5354,7 @@ function _SettingsPage_Styles( $callbacks_args, $box )
 									$o .= ( Ui::CheckBox( esc_html_x( 'InlineChk', 'admin.Settings_Styles_Fonts', 'seraphinite-accelerator' ), 'seraph_accel/' . $fldId, Gen::GetArrField( $sett, $fldId, false, '/' ), true ) );
 
 									$fldIdEx = 'contPr/css/font/inl/items';
-									$o .= ( Ui::SettTokensEditor( $fldIdEx, Gen::GetArrField( $sett, $fldIdEx, array(), '/' ), _x( 'InclPhlr', 'admin.Settings_Styles_Fonts', 'seraphinite-accelerator' ), 'seraph_accel', "\n", 5, true ) );
+									$o .= ( Ui::SettTokensEditor( $fldIdEx, Gen::GetArrField( $sett, $fldIdEx, array(), '/' ), _x( 'InclPhlr', 'admin.Settings_Styles_Fonts', 'seraphinite-accelerator' ), 'seraph_accel', "\n", 5, true, 'seraph_accel.Settings._int.OnFontItemAdd' ) );
 								}
 								$o .= ( Ui::TagClose( 'td' ) );
 							}
@@ -7478,7 +7478,6 @@ function ApplySettings( $sett, $changedUpdateCache = true )
 	$hr = Gen::HrAccom( $hr, Plugin::SettSet( $sett ) );
 
 	$hr = Gen::HrAccom( $hr, CacheInitEnv( Plugin::SettGetGlobal(), $sett ) );
-	$hr = Gen::HrAccom( $hr, CloudFlare_Update_CacheRule( $sett ) );
 
 	if( $changedUpdateCache )
 		Plugin::StateUpdateFlds( array( 'settChangedUpdateCache' => true ) );

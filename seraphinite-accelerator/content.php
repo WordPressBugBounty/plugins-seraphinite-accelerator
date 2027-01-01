@@ -9,6 +9,7 @@ require( __DIR__ . '/htmlparser.php' );
 require( __DIR__ . '/content_img.php' );
 require( __DIR__ . '/content_js.php' );
 require( __DIR__ . '/content_css.php' );
+require( __DIR__ . '/content_font.php' );
 require( __DIR__ . '/content_frm.php' );
 
 function GetContentProcessCtxEx( $serverArgs, $sett, $siteId, $siteUrl, $siteRootPath, $siteContentPath, $wpRootSubPath, $cacheDir, $pluginUrl, $scriptDebug )
@@ -265,6 +266,18 @@ function ContentProcess_InitLocalCbs( &$ctxProcess )
 		function( $cbs, $imgStgId, $v )
 		{
 			return( Images_ProcessSrcSizeAlternatives_Cache_Set( $cbs -> ctxProcess[ 'dataPath' ], $imgStgId, $v ) );
+		};
+
+	$cbs -> Font_Cache_Get =
+		function( $cbs, $id )
+		{
+			return( Font_Cache_Get( $cbs -> ctxProcess[ 'dataPath' ], $id ) );
+		};
+
+	$cbs -> Font_Cache_Set =
+		function( $cbs, $id, $aResCache )
+		{
+			return( Font_Cache_Set( $cbs -> ctxProcess[ 'dataPath' ], $id, $aResCache ) );
 		};
 
 	$cbs -> PostPrepareObj =
